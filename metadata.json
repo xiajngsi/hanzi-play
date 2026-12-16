@@ -1,0 +1,6 @@
+{
+  "name": "字趣启蒙 · 幼升小汉字结构快速识字教程",
+  "description": "基于专利CN101441821A《汉字结构快速识字法》，收录80个小学常用偏旁图1学习卡、图2双色拆解描红、300个幼升小日常高频字、三字押韵识字经、笔顺动画、手写描红与A4高清打印字帖。",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

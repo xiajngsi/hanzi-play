@@ -1,0 +1,137 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-display: 'Plus Jakarta Sans', 'Noto Sans SC', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-body: 'Noto Sans SC', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-kai: 'Kaiti SC', 'STKaiti', 'KaiTi', 'BiauKai', 'DFKai-SB', 'Noto Serif SC', serif;
+  }
+
+  body {
+    font-family: var(--font-body);
+    background-color: #F8FAFC;
+    color: #0F172A;
+  }
+
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+}
+
+.font-kai {
+  font-family: var(--font-kai);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Custom Tianzige / Mizige guide backgrounds */
+.tianzige-box {
+  position: relative;
+  background-color: #FFFFFF;
+}
+
+.tianzige-box::before,
+.tianzige-box::after {
+  content: '';
+  position: absolute;
+  pointer-events: none;
+}
+
+.tianzige-box::before {
+  top: 50%;
+  left: 0;
+  right: 0;
+  border-top: 1px dashed #CBD5E1;
+  transform: translateY(-0.5px);
+}
+
+.tianzige-box::after {
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  border-left: 1px dashed #CBD5E1;
+  transform: translateX(-0.5px);
+}
+
+/* Print ink-saver overrides */
+.ink-saver-mode .radical-card-frame {
+  border-color: #334155 !important;
+  background-color: #FFFFFF !important;
+}
+
+.ink-saver-mode .radical-meaning-badge {
+  background-color: #FFFFFF !important;
+  color: #0F172A !important;
+  border: 1.5px solid #334155 !important;
+}
+
+.ink-saver-mode .radical-train-banner {
+  background-color: #F8FAFC !important;
+  border-color: #94A3B8 !important;
+}
+
+.ink-saver-mode .fig2-header-bar,
+.ink-saver-mode .fig2-row-card {
+  background-color: #FFFFFF !important;
+  border-color: #475569 !important;
+}
+
+.ink-saver-mode .story-artwork-fallback,
+.ink-saver-mode [data-testid="print-sheet-storybook"] img,
+.ink-saver-mode [data-testid="print-sheet-read-and-trace"] img {
+  filter: grayscale(100%) contrast(1.08);
+}
+
+/* Print Media Styles: High-Definition A4 Portrait Pagination */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 9mm 10mm;
+  }
+
+  html,
+  body {
+    background: #FFFFFF !important;
+    color: #0F172A !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  body.craft-print-modal-open #root {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-page {
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  .print-page:last-child {
+    page-break-after: auto;
+    break-after: auto;
+  }
+
+  .avoid-break {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+}

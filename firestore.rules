@@ -1,0 +1,361 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Hardened Global Primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function parentUserExists(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId));
+    }
+
+    function isBoundedStringList(val, maxItems, maxItemLen) {
+      return val is list
+        && val.size() <= maxItems
+        && (val.size() == 0 || (val[0] is string && val[0].size() <= maxItemLen));
+    }
+
+    function isBoundedIntList(val, maxItems) {
+      return val is list
+        && val.size() <= maxItems
+        && (val.size() == 0 || val[0] is int);
+    }
+
+    function isBoundedMapList(val, maxItems) {
+      return val is list
+        && val.size() <= maxItems
+        && (val.size() == 0 || val[0] is map);
+    }
+
+    // Pillar 2: Validation Blueprints (no existing()/diff() inside helpers)
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.displayName is string
+        && data.displayName.size() <= 100
+        && (!('email' in data) || (data.email is string && data.email.size() <= 200))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLearningProgress(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'masteredRadicals',
+          'recognizedChars',
+          'tracedChars',
+          'builtWordChars',
+          'mistakeChars',
+          'checkInDates',
+          'speechRate',
+          'gridStyle',
+          'completedStoryCount',
+          'charMemory',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'masteredRadicals',
+          'recognizedChars',
+          'tracedChars',
+          'builtWordChars',
+          'mistakeChars',
+          'checkInDates',
+          'speechRate',
+          'gridStyle',
+          'completedStoryCount',
+          'charMemory',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && isBoundedIntList(data.masteredRadicals, 100)
+        && isBoundedStringList(data.recognizedChars, 1500, 16)
+        && isBoundedStringList(data.tracedChars, 1500, 16)
+        && isBoundedStringList(data.builtWordChars, 1500, 16)
+        && isBoundedStringList(data.mistakeChars, 1500, 16)
+        && isBoundedStringList(data.checkInDates, 1000, 20)
+        && data.speechRate is number
+        && data.speechRate >= 0.4
+        && data.speechRate <= 1.5
+        && data.gridStyle is string
+        && data.gridStyle.size() <= 16
+        && data.gridStyle in ['tianzige', 'mizige']
+        && data.completedStoryCount is int
+        && data.completedStoryCount >= 0
+        && data.completedStoryCount <= 10000
+        && data.charMemory is map
+        && data.charMemory.size() <= 1500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompletedChecks(checks) {
+      return checks is map
+        && checks.keys().hasAll(['fingerRead', 'spottedChars', 'retold'])
+        && checks.keys().hasOnly(['fingerRead', 'spottedChars', 'retold'])
+        && checks.fingerRead is bool
+        && checks.spottedChars is bool
+        && checks.retold is bool;
+    }
+
+    function isValidBedtimeStory(data, userId, storyId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'id',
+          'title',
+          'theme',
+          'source',
+          'createdDate',
+          'targetChars',
+          'reviewChars',
+          'newChars',
+          'knownSupportCount',
+          'sentences',
+          'vocabulary',
+          'parentQuestions',
+          'illustrationPrompt',
+          'completedChecks',
+          'focusRadicalId',
+          'issueNumber',
+          'settledAt',
+          'settledChars',
+          'stuckChars',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'id',
+          'title',
+          'theme',
+          'source',
+          'createdDate',
+          'targetChars',
+          'reviewChars',
+          'newChars',
+          'knownSupportCount',
+          'sentences',
+          'vocabulary',
+          'parentQuestions',
+          'illustrationPrompt',
+          'completedChecks',
+          'focusRadicalId',
+          'issueNumber',
+          'settledAt',
+          'settledChars',
+          'stuckChars',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.ownerId is string
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && isValidId(data.ownerId)
+        && data.id is string
+        && data.id == storyId
+        && isValidId(data.id)
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 60
+        && data.theme is string
+        && data.theme.size() <= 32
+        && data.theme in ['warm-daily', 'forest-friends', 'nature-weather', 'bedtime-stars']
+        && data.source is string
+        && data.source.size() <= 16
+        && data.source in ['curated', 'ai']
+        && data.createdDate is string
+        && data.createdDate.size() <= 20
+        && isBoundedStringList(data.targetChars, 15, 16)
+        && isBoundedStringList(data.reviewChars, 15, 16)
+        && isBoundedStringList(data.newChars, 15, 16)
+        && data.knownSupportCount is int
+        && data.knownSupportCount >= 0
+        && data.knownSupportCount <= 500
+        && isBoundedMapList(data.sentences, 20)
+        && isBoundedMapList(data.vocabulary, 20)
+        && isBoundedStringList(data.parentQuestions, 10, 200)
+        && data.illustrationPrompt is string
+        && data.illustrationPrompt.size() <= 1000
+        && isValidCompletedChecks(data.completedChecks)
+        && data.focusRadicalId is int
+        && data.focusRadicalId >= 0
+        && data.focusRadicalId <= 100
+        && data.issueNumber is int
+        && data.issueNumber >= 0
+        && data.issueNumber <= 10000
+        && data.settledAt is string
+        && data.settledAt.size() <= 20
+        && isBoundedStringList(data.settledChars, 20, 16)
+        && isBoundedStringList(data.stuckChars, 20, 16)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Collection 1: Private User Profile (PII Isolation)
+    match /users/{userId} {
+      allow get: if isVerifiedOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+      allow delete: if false;
+
+      // Collection 2: Owner-Only Learning Progress (Single doc: progressId == 'main')
+      match /progress/{progressId} {
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(progressId)
+          && progressId == 'main'
+          && parentUserExists(userId);
+        allow list: if false;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(progressId)
+          && progressId == 'main'
+          && isValidLearningProgress(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(progressId)
+          && progressId == 'main'
+          && isValidLearningProgress(incoming(), userId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'masteredRadicals',
+              'recognizedChars',
+              'tracedChars',
+              'builtWordChars',
+              'mistakeChars',
+              'checkInDates',
+              'speechRate',
+              'gridStyle',
+              'completedStoryCount',
+              'charMemory',
+              'updatedAt'
+            ])
+          );
+        allow delete: if false;
+      }
+
+      // Collection 3: Owner-Only Saved & Settled Bedtime Stories
+      match /stories/{storyId} {
+        allow get: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(storyId)
+          && parentUserExists(userId)
+          && (resource == null || existing().ownerId == request.auth.uid);
+        allow list: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && parentUserExists(userId)
+          && resource.data.ownerId == request.auth.uid;
+        allow create: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(storyId)
+          && isValidBedtimeStory(incoming(), userId, storyId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId);
+        allow update: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(storyId)
+          && isValidBedtimeStory(incoming(), userId, storyId)
+          && incoming().ownerId == existing().ownerId
+          && incoming().id == existing().id
+          && incoming().source == existing().source
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && parentUserExists(userId)
+          && (
+            // Action 1: Update bedtime checklist or reading settlement
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'completedChecks',
+              'issueNumber',
+              'settledAt',
+              'settledChars',
+              'stuckChars',
+              'updatedAt'
+            ])
+            ||
+            // Action 2: Sync full story content metadata
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'title',
+              'theme',
+              'createdDate',
+              'targetChars',
+              'reviewChars',
+              'newChars',
+              'knownSupportCount',
+              'sentences',
+              'vocabulary',
+              'parentQuestions',
+              'illustrationPrompt',
+              'completedChecks',
+              'focusRadicalId',
+              'issueNumber',
+              'settledAt',
+              'settledChars',
+              'stuckChars',
+              'updatedAt'
+            ])
+          );
+        allow delete: if isVerifiedOwner(userId)
+          && isValidId(userId)
+          && isValidId(storyId)
+          && parentUserExists(userId)
+          && existing().ownerId == request.auth.uid
+          && existing().source == 'ai';
+      }
+    }
+  }
+}

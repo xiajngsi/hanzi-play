@@ -1,0 +1,271 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private owner-only user profile document storing Google account display metadata.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "User display name."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200,
+          "description": "Private user email address (strictly owner-only)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "LearningProgressDoc": {
+      "title": "LearningProgressDoc",
+      "description": "Owner-only persistent literacy progress including screened recognized chars, Ebbinghaus charMemory, mastered radicals, and tracing/word-builder progress.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "masteredRadicals": {
+          "type": "array",
+          "description": "List of mastered radical IDs (1..80, max 100 items)."
+        },
+        "recognizedChars": {
+          "type": "array",
+          "description": "Deduplicated recognized Chinese characters (both screened and app-learned, max 1500 items)."
+        },
+        "tracedChars": {
+          "type": "array",
+          "description": "Traced Chinese characters (max 1500 items)."
+        },
+        "builtWordChars": {
+          "type": "array",
+          "description": "Characters combined in the Word Builder (max 1500 items)."
+        },
+        "mistakeChars": {
+          "type": "array",
+          "description": "Characters flagged for extra review (max 1500 items)."
+        },
+        "checkInDates": {
+          "type": "array",
+          "description": "YYYY-MM-DD activity check-in dates (max 1000 items)."
+        },
+        "speechRate": {
+          "type": "number",
+          "description": "Preferred speech synthesis rate (0.4 to 1.5)."
+        },
+        "gridStyle": {
+          "type": "string",
+          "enum": ["tianzige", "mizige"],
+          "maxLength": 16,
+          "description": "Preferred Chinese tracing grid style."
+        },
+        "completedStoryCount": {
+          "type": "integer",
+          "description": "Total completed bedtime stories counter."
+        },
+        "charMemory": {
+          "type": "object",
+          "description": "Ebbinghaus spaced-repetition records keyed by app-learned Chinese character (max 1500 keys)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "masteredRadicals",
+        "recognizedChars",
+        "tracedChars",
+        "builtWordChars",
+        "mistakeChars",
+        "checkInDates",
+        "speechRate",
+        "gridStyle",
+        "completedStoryCount",
+        "charMemory",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BedtimeStoryDoc": {
+      "title": "BedtimeStoryDoc",
+      "description": "Owner-only saved custom AI bedtime story or curated story reading progress.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Story identifier matching document ID."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Story title."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["warm-daily", "forest-friends", "nature-weather", "bedtime-stars"],
+          "maxLength": 32,
+          "description": "Story atmosphere theme."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["curated", "ai"],
+          "maxLength": 16,
+          "description": "Story origin."
+        },
+        "createdDate": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Display YYYY-MM-DD creation date."
+        },
+        "targetChars": {
+          "type": "array",
+          "description": "Target story characters (max 15 items)."
+        },
+        "reviewChars": {
+          "type": "array",
+          "description": "Planned review characters in this story (max 15 items)."
+        },
+        "newChars": {
+          "type": "array",
+          "description": "Planned new characters in this story (max 15 items)."
+        },
+        "knownSupportCount": {
+          "type": "integer",
+          "description": "Count of known support characters."
+        },
+        "sentences": {
+          "type": "array",
+          "description": "Tokenized sentences with pinyin (max 20 items)."
+        },
+        "vocabulary": {
+          "type": "array",
+          "description": "Vocabulary notes (max 20 items)."
+        },
+        "parentQuestions": {
+          "type": "array",
+          "description": "Parent-child bedtime discussion prompts (max 10 items)."
+        },
+        "illustrationPrompt": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Prompt describing story illustration."
+        },
+        "completedChecks": {
+          "type": "object",
+          "description": "Three-step bedtime reading checklist booleans."
+        },
+        "focusRadicalId": {
+          "type": "integer",
+          "description": "Optional associated radical ID (0 if none)."
+        },
+        "issueNumber": {
+          "type": "integer",
+          "description": "Optional story sequence issue number (0 if unassigned)."
+        },
+        "settledAt": {
+          "type": "string",
+          "maxLength": 20,
+          "description": "Optional YYYY-MM-DD settlement date (empty string if unsettled)."
+        },
+        "settledChars": {
+          "type": "array",
+          "description": "Characters marked settled in this story (max 20 items)."
+        },
+        "stuckChars": {
+          "type": "array",
+          "description": "Characters marked stuck in this story (max 20 items)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "id",
+        "title",
+        "theme",
+        "source",
+        "createdDate",
+        "targetChars",
+        "reviewChars",
+        "newChars",
+        "knownSupportCount",
+        "sentences",
+        "vocabulary",
+        "parentQuestions",
+        "illustrationPrompt",
+        "completedChecks",
+        "focusRadicalId",
+        "issueNumber",
+        "settledAt",
+        "settledChars",
+        "stuckChars",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private owner-only parent profile document anchoring subcollections."
+    },
+    "/users/{userId}/progress/{progressId}": {
+      "schema": { "$ref": "#/entities/LearningProgressDoc" },
+      "description": "Owner-only literacy progress document (progressId = 'main')."
+    },
+    "/users/{userId}/stories/{storyId}": {
+      "schema": { "$ref": "#/entities/BedtimeStoryDoc" },
+      "description": "Owner-only saved AI bedtime stories and curated story reading/settlement states."
+    }
+  }
+}
