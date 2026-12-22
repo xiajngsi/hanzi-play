@@ -7,10 +7,17 @@ import {
   Scissors,
   Sparkles,
   Trash2,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import type { LearningProgress } from '../types/literacy';
 import { RADICALS_80, RADICAL_BY_ID } from '../data/radicals80';
 import { WORD_BUILDER_FAMILIES } from '../data/wordBuilderFamilies';
+import {
+  CRAFT_THEME_OPTIONS,
+  resolveCraftVisualTheme,
+  type CraftToyThemeId,
+} from '../utils/craftThemeEngine';
 import {
   buildRadicalCraftEntries,
   buildRecommendedMultiMaterialPack,
@@ -27,6 +34,7 @@ import {
   type EpsonMaterialId,
   type RadicalCraftType,
 } from '../utils/radicalCraftEngine';
+import { CraftMascotSvg } from './CraftCartoonArt';
 import {
   FlipPeekInteractivePreview,
   MagnetStickerInteractivePreview,
@@ -54,6 +62,8 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
     return water?.id ?? featuredRadicals[0].id;
   });
   const [selectedStemId, setSelectedStemId] = useState<string>('stem-gong');
+  const [selectedThemeId, setSelectedThemeId] = useState<CraftToyThemeId>('auto-animal');
+  const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [prioritizeUnknown, setPrioritizeUnknown] = useState<boolean>(true);
   const [showAllRadicals, setShowAllRadicals] = useState<boolean>(false);
 
@@ -67,16 +77,23 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
     RADICAL_CRAFT_META['pull-strip'].components[1].defaultMaterial
   );
 
-  // Multi-component, multi-material print queue
+  // Multi-component, multi-material print queue (seeded with 3 distinct cartoon themes)
   const [printQueue, setPrintQueue] = useState<CraftPrintQueueItem[]>(() => {
     const waterId = RADICALS_80.find((r) => r.symbol === '氵')?.id ?? RADICALS_80[0].id;
     const doorId = RADICALS_80.find((r) => r.symbol === '门')?.id ?? RADICALS_80[0].id;
     return [
-      createDefaultCraftQueueItem('pull-strip', doorId, { id: `init-pull-${doorId}` }),
-      createDefaultCraftQueueItem('radical-wheel', waterId, { id: `init-rwheel-${waterId}` }),
+      createDefaultCraftQueueItem('pull-strip', doorId, {
+        id: `init-pull-${doorId}`,
+        themeId: 'auto-animal',
+      }),
+      createDefaultCraftQueueItem('radical-wheel', waterId, {
+        id: `init-rwheel-${waterId}`,
+        themeId: 'beatbox',
+      }),
       createDefaultCraftQueueItem('stem-wheel', waterId, {
         id: 'init-swheel-gong',
         stemId: 'stem-gong',
+        themeId: 'magic-train',
       }),
     ];
   });
@@ -143,6 +160,7 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
 
   const buildCurrentItem = (): CraftPrintQueueItem =>
     createDefaultCraftQueueItem(craftType, selectedRadicalId, {
+      themeId: selectedThemeId,
       stemId: craftType === 'stem-wheel' ? selectedStemId : undefined,
       partAMaterialId,
       partBMaterialId,
@@ -157,6 +175,8 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
     if (!canQueueCurrent) return;
     const item = buildCurrentItem();
     setPrintQueue((prev) => [...prev, item]);
+    const themeLabel =
+      CRAFT_THEME_OPTIONS.find((t) => t.id === selectedThemeId)?.shortName ?? '卡通主题';
     const label =
       craftType === 'stem-wheel'
         ? activeStem.title
@@ -167,7 +187,7 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
     ]
       .filter(Boolean)
       .join(' + ');
-    setJustAddedNotice(`已加入：${label} · ${partsLabel}`);
+    setJustAddedNotice(`已加入：${label}（${themeLabel}）· ${partsLabel}`);
     window.setTimeout(() => setJustAddedNotice(null), 2800);
   };
 
@@ -184,10 +204,14 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
   };
 
   const handleLoadRecommendedMultiMaterialPack = () => {
-    const pack = buildRecommendedMultiMaterialPack(selectedRadicalId, selectedStemId);
+    const pack = buildRecommendedMultiMaterialPack(
+      selectedRadicalId,
+      selectedStemId,
+      selectedThemeId
+    );
     setPrintQueue(pack);
     setJustAddedNotice(
-      `已生成「${activeRadical.symbol} ${activeRadical.name}」5款双组件多材质套装（共 10 张组件 A4 · 3 种纸材）`
+      `已生成「${activeRadical.symbol} ${activeRadical.name}」5款卡通双组件多材质套装（共 10 张组件 A4 · 3 种纸材）`
     );
     window.setTimeout(() => setJustAddedNotice(null), 3200);
   };
@@ -395,50 +419,138 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
             )}
           </div>
 
+          {/* Cartoon Theme Skin Switcher + Interactive Sound Effects Toggle */}
+          <div className="rounded-2xl border border-slate-200 bg-white p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="text-sm font-bold text-slate-900">
+                选择玩具卡通主题（同步应用到试玩与 A4 打印纸模）
+              </div>
+              <button
+                type="button"
+                onClick={() => setSoundEnabled((prev) => !prev)}
+                data-testid="btn-toggle-craft-sound"
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
+                  soundEnabled
+                    ? 'border-teal-200 bg-teal-50 text-teal-900 hover:bg-teal-100'
+                    : 'border-slate-200 bg-slate-50 text-slate-500 hover:bg-slate-100'
+                }`}
+              >
+                {soundEnabled ? (
+                  <Volume2 className="h-3.5 w-3.5 text-[#157A6E]" />
+                ) : (
+                  <VolumeX className="h-3.5 w-3.5 text-slate-400" />
+                )}
+                <span>{soundEnabled ? '玩具音效已开' : '玩具音效已关'}</span>
+              </button>
+            </div>
+
+            <div
+              className="grid grid-cols-2 sm:grid-cols-4 gap-2"
+              role="radiogroup"
+              aria-label="选择玩具卡通主题"
+            >
+              {CRAFT_THEME_OPTIONS.map((opt) => {
+                const active = selectedThemeId === opt.id;
+                const previewResolved = resolveCraftVisualTheme(
+                  opt.id,
+                  craftType === 'stem-wheel' ? undefined : activeRadical,
+                  craftType === 'stem-wheel' ? activeStem.stem : undefined
+                );
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    data-testid={`craft-theme-btn-${opt.id}`}
+                    onClick={() => setSelectedThemeId(opt.id)}
+                    className={`rounded-xl border-2 p-2 text-left transition-all cursor-pointer flex items-center gap-2 ${
+                      active ? 'shadow-xs scale-[1.01]' : 'bg-white border-slate-200 hover:border-slate-300'
+                    }`}
+                    style={
+                      active
+                        ? {
+                            borderColor: opt.previewAccent,
+                            backgroundColor: opt.previewBg,
+                          }
+                        : undefined
+                    }
+                  >
+                    <div className="shrink-0">
+                      <CraftMascotSvg
+                        kind={previewResolved.mascotKind}
+                        accessory={previewResolved.beatboxAccessory}
+                        size={38}
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-extrabold text-slate-900 truncate">
+                        {opt.name}
+                      </div>
+                      <div className="text-[10px] text-slate-600 line-clamp-1">
+                        {previewResolved.mascotName}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Live Physical Toy Preview Stage (Assembled Draggable/Spinnable + Exploded 2-Part View) */}
           <div>
             {craftType === 'pull-strip' && (
               <PullStripInteractivePreview
-                key={`pull-${activeRadical.id}`}
+                key={`pull-${activeRadical.id}-${selectedThemeId}`}
                 radical={activeRadical}
                 entries={radicalEntries}
+                themeId={selectedThemeId}
+                soundEnabled={soundEnabled}
                 onSpeakText={onSpeakText}
               />
             )}
 
             {craftType === 'radical-wheel' && (
               <RotaryWheelInteractivePreview
-                key={`rwheel-${activeRadical.id}`}
+                key={`rwheel-${activeRadical.id}-${selectedThemeId}`}
                 mode="radical-wheel"
                 radical={activeRadical}
                 radicalEntries={radicalEntries}
+                themeId={selectedThemeId}
+                soundEnabled={soundEnabled}
                 onSpeakText={onSpeakText}
               />
             )}
 
             {craftType === 'stem-wheel' && (
               <RotaryWheelInteractivePreview
-                key={`swheel-${activeStem.id}`}
+                key={`swheel-${activeStem.id}-${selectedThemeId}`}
                 mode="stem-wheel"
                 stemData={activeStem}
+                themeId={selectedThemeId}
+                soundEnabled={soundEnabled}
                 onSpeakText={onSpeakText}
               />
             )}
 
             {craftType === 'flip-peek' && (
               <FlipPeekInteractivePreview
-                key={`flip-${activeRadical.id}`}
+                key={`flip-${activeRadical.id}-${selectedThemeId}`}
                 radical={activeRadical}
                 entries={radicalEntries}
+                themeId={selectedThemeId}
+                soundEnabled={soundEnabled}
                 onSpeakText={onSpeakText}
               />
             )}
 
             {craftType === 'magnet-sticker' && (
               <MagnetStickerInteractivePreview
-                key={`mag-${activeRadical.id}`}
+                key={`mag-${activeRadical.id}-${selectedThemeId}`}
                 radical={activeRadical}
                 entries={radicalEntries}
+                themeId={selectedThemeId}
+                soundEnabled={soundEnabled}
                 partAMaterial={partAMaterial}
                 partBMaterial={partBMaterial}
                 onSpeakText={onSpeakText}
@@ -637,16 +749,25 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
                           : WORD_BUILDER_FAMILIES.find((f) => f.id === item.stemId)?.stem ?? '青'
                         : null;
 
+                    const themeShortName =
+                      CRAFT_THEME_OPTIONS.find((t) => t.id === item.themeId)?.shortName ??
+                      '动物乐园';
+
                     return (
                       <div
                         key={item.id}
                         className="rounded-xl border border-slate-200 bg-slate-50/60 p-2.5 space-y-2"
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div className="text-xs font-bold text-slate-900 truncate">
-                            {item.craftType === 'stem-wheel'
-                              ? `「${stemChar}」字家族 · ${meta.shortTitle}`
-                              : `${rad.symbol} ${rad.name} · ${meta.shortTitle}`}
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-slate-900 truncate">
+                              {item.craftType === 'stem-wheel'
+                                ? `「${stemChar}」字家族 · ${meta.shortTitle}`
+                                : `${rad.symbol} ${rad.name} · ${meta.shortTitle}`}
+                            </div>
+                            <div className="text-[10.5px] font-semibold text-slate-500">
+                              主题：{themeShortName}
+                            </div>
                           </div>
                           <button
                             type="button"

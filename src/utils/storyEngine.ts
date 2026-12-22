@@ -936,14 +936,13 @@ export function computeStoryPrintFirstPageCapacity(
 ): number {
   const clampedLines = Math.max(1, Math.min(10, visualLineCount));
   if (layout === 'read-and-trace') {
-    // Larger trace rows (~112px each with 48px boxes + stroke order): 2-3 fit cleanly on Page 1
-    if (clampedLines <= 5) return 3;
+    // Large full-width hero illustration + 48px trace rows + stroke order: 2-3 fit cleanly on Page 1
+    if (clampedLines <= 4) return 3;
     return 2;
   }
-  // Large-print storybook rows (~82px each, clean & calm without dense stroke strips): 3-5 fit on Page 1
-  if (clampedLines <= 5) return 5;
-  if (clampedLines <= 7) return 4;
-  return 3;
+  // Large full-width hero illustration + 64px pictographs + stroke order on every char: 2-3 fit cleanly on Page 1
+  if (clampedLines <= 4) return 3;
+  return 2;
 }
 
 /**

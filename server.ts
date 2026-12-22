@@ -632,9 +632,19 @@ async function runWithTransientRetry<T>(fn: () => Promise<T>, maxAttempts = 3): 
   throw lastError;
 }
 
-function resolveBindOptions(): { port: number; host: string } {
+function resolveBindOptions(isProduction: boolean): { port: number; host: string } {
   const args = process.argv.slice(2);
-  let port = Number(process.env.PORT) || 3000;
+  const envPort = Number(process.env.PORT);
+  const nginxPort = Number(process.env.NGINX_PORT);
+  const defaultAppPort = Number(process.env.DEFAULT_APP_PORT) || 3000;
+
+  // In AI Studio dev/preview containers, Nginx occupies PORT=8080 (NGINX_PORT=8080)
+  // and proxies traffic to DEFAULT_APP_PORT=3000. Never bind Express to NGINX_PORT
+  // or PORT=8080 in dev mode unless explicitly passed via --port.
+  let port =
+    isProduction && Number.isFinite(envPort) && envPort > 0 && envPort !== nginxPort
+      ? envPort
+      : defaultAppPort;
   let host = '0.0.0.0';
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
@@ -668,6 +678,9 @@ async function startServer() {
 
   app.get('/api/health', (_req, res) => {
     res.json({ ok: true });
+  });
+  app.head('/api/health', (_req, res) => {
+    res.status(200).end();
   });
 
   // Single character stroke-order JSON endpoint (for HanziWriter)
@@ -921,10 +934,10 @@ async function startServer() {
       : [];
 
     const themeMap: Record<string, string> = {
-      'warm-daily': '暖心日常生活（家庭陪伴、厨房香气、散步或睡前小趣事）',
-      'forest-friends': '森林小动物（小青蛙、小兔、小鸟或小鹿之间的友爱小故事）',
-      'nature-weather': '自然与四季天气（小河、云朵、阳光、微风或花草树木）',
-      'bedtime-stars': '睡前星空与美梦（月光、星星、晚风、安心入睡的温柔童话）',
+      'warm-daily': '魔法海盗岛大冒险（勇敢小海盗、魔法船、藏宝图、闪亮宝箱与海上探险）',
+      'forest-friends': '节奏盒子 DJ 魔法派对（萌酷节奏盒子角色、酷炫耳机打节拍、跳动音浪与音乐魔法冒险）',
+      'nature-weather': '萌酷小骷髅寻宝探险（幽默爱笑的卡通小骷髅、发光宝石山洞、魔法机关与趣味闯关，可爱完全不吓人）',
+      'bedtime-stars': '魔法星空奇遇（魔法门、星星魔法棒、飞天海盗船、小骷髅或节奏盒子伙伴一起星光冒险）',
     };
     const themeKey = typeof body?.theme === 'string' ? body.theme : 'warm-daily';
     const themeDesc = themeMap[themeKey] ?? themeMap['warm-daily'];
@@ -944,23 +957,23 @@ async function startServer() {
 
     const userPrompt = [
       focusRadical
-        ? `请为 4-7 岁幼升小儿童创作一篇围绕核心偏旁「${focusRadical.symbol}（${focusRadical.name}，${focusRadical.meaningTag}）」展开的温馨绘本微短文。`
-        : `请为 4-7 岁幼升小儿童创作一篇温馨的「今日生字睡前小短文」。`,
+        ? `请为 4-7 岁幼升小儿童创作一篇围绕核心偏旁「${focusRadical.symbol}（${focusRadical.name}，${focusRadical.meaningTag}）」展开的超有趣奇幻冒险微绘本故事。`
+        : `请为 4-7 岁幼升小儿童创作一篇超有趣、让小孩一眼爱上的「今日生字奇幻冒险微绘本故事」。`,
       focusRadical
-        ? `【本篇核心偏旁意象】：${focusRadical.symbol} ${focusRadical.name}（${focusRadical.meaningTag}）${focusRadical.story ? `。偏旁启蒙故事线索：${focusRadical.story}` : ''}。请让故事情节自然贴合该偏旁的含义，帮助孩子在读故事中体会“偏旁表义”的规律。`
+        ? `【本篇核心偏旁意象】：${focusRadical.symbol} ${focusRadical.name}（${focusRadical.meaningTag}）${focusRadical.story ? `。偏旁启蒙故事线索：${focusRadical.story}` : ''}。请让奇幻冒险情节自然贴合该偏旁的含义，帮助孩子在玩冒险中记住“偏旁表义”。`
         : '',
-      `【今日必含的不认识生字（共 ${targetList.length} 个，严格控制在 5 字以内，每个字都要自然融入常用词组中并复现 1-3 次）】：${targetSpec}`,
+      `【今日必含的不认识生字（共 ${targetList.length} 个，严格控制在 5 字以内，每个字都要自然融入常用词组中并复现 1-2 次）】：${targetSpec}`,
       knownChars.length > 0
-        ? `【孩子已认识的字库（请尽量全部使用这些已认字和最常见基础虚词组句，不要引入额外生字，确保全篇新字严格控制在 5 个以内）】：${knownChars.join('、')}`
-        : `【用字难度】：除今日必含生字外，其余字只使用最基础的一年级高频简单字（如：一、二、小、大、天、人、我、们、的、了、在、好、看、去、来、里、上、下），严格避免引入额外生字，让全篇新字控制在 5 个以内。`,
-      `【故事氛围与主题】：${themeDesc}`,
-      `【结构与注音要求】：`,
-      `1. 标题 4-7 个字，温暖有画面感。`,
-      `2. 正文 3-4 个自然短句，总字数控制在 40-70 个汉字之间，句子短小、节奏轻快、反复复现今日生字，适合大字打印和亲子睡前指读。`,
+        ? `【孩子已认识的字库（请尽量使用这些已认字和最常见基础字组句，严格避免引入过多生僻字）】：${knownChars.join('、')}`
+        : `【用字难度】：除今日必含生字和趣味角色名外，其余字尽量使用一年级高频简单字，读起来顺口轻快。`,
+      `【故事主题与角色要求】：${themeDesc}。请尽量融入小孩子特别着迷的有趣角色与元素——例如：魔法、海盗、节奏盒子（戴耳机的音乐小子）、幽默爱笑的萌系小骷髅、藏宝图、魔法棒、宝箱探险等（画风萌酷有趣、绝对不恐怖）。`,
+      `【严格字数与结构要求】：`,
+      `1. 标题 4-7 个字，酷炫有画面感（如《海盗晴天寻宝》《骷髅敲开魔法门》《节奏盒子魔法汤》）。`,
+      `2. 【铁律】正文总汉字数严格控制在 35-48 个汉字之间（绝对不能超过 50 个汉字！不含标点），共 3-4 个超短精炼的节奏感短句，方便大字配大图打印和孩子一口气指读！`,
       `3. sentences 数组中，每个句子必须把所有汉字和标点拆成单字符 tokens，每个汉字标注在当前句子语境下完全准确的带声调汉语拼音（特别注意多音字如“着/了/地/得/长/觉/乐/行”），标点符号的 pinyin 设为空字符串 ""。`,
       `4. vocabulary 数组中，为每一个今日必含生字列出它在本文用到的词组（word）和一句适合讲给孩子听的童趣字理/偏旁记忆小提示（note，16字以内，简短好懂）。`,
-      `5. parentQuestions 数组给出 2 个温柔的睡前亲子聊一聊开放问题（简短口语化）。`,
-      `6. illustrationPrompt 用英文写一段 30-55 词的儿童水彩绘本插图画面描述（不含任何文字、字母或水印）。`,
+      `5. parentQuestions 数组给出 2 个充满想象力的亲子冒险聊一聊问题（简短口语化）。`,
+      `6. illustrationPrompt 用英文写一段 35-60 词的彩色卡通冒险绘本插图画面描述（生动描绘故事里的魔法、海盗船、戴耳机的节奏盒子萌角色、爱笑的小骷髅或闪亮宝箱，色彩明快可爱不吓人，不含任何文字、字母或水印）。`,
     ]
       .filter(Boolean)
       .join('\n');
@@ -972,15 +985,15 @@ async function startServer() {
         config: {
           thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
           systemInstruction:
-            '你是拥有 20 年经验的中国幼升小识字教育专家与儿童绘本作家，深谙“字不离词、词不离句、句不离文”的语境迁移教学法。你生成的短文必须温暖、童趣、口语自然、无生僻词，并严格遵守 JSON Schema 输出准确的逐字语境带调拼音。',
+            '你是深受 4-7 岁小朋友喜爱的爆款儿童奇幻绘本作家兼幼升小识字专家。你擅长用 50 个汉字以内的超精炼短句写出魔法、海盗、节奏盒子音乐小子、幽默小骷髅和寻宝冒险故事，既好玩上头又能精准复现今日生字，并严格遵守 JSON Schema 输出准确的逐字语境带调拼音。',
           responseMimeType: 'application/json',
           responseSchema: {
             type: Type.OBJECT,
             properties: {
-              title: { type: Type.STRING, description: '短文标题（4-8字）' },
+              title: { type: Type.STRING, description: '短文标题（4-7字）' },
               sentences: {
                 type: Type.ARRAY,
-                description: '4到6个短句，每句包含纯文本和逐字带调拼音数组',
+                description: '3到4个超短句，全文汉字总数严格控制在50字以内，每句包含纯文本和逐字带调拼音数组',
                 items: {
                   type: Type.OBJECT,
                   properties: {
@@ -1410,6 +1423,8 @@ async function startServer() {
   );
 
   let viteServer: import('vite').ViteDevServer | null = null;
+  let scheduleViteWarmup: (() => void) | null = null;
+  let cancelViteWarmup: (() => void) | null = null;
   const distDir = path.resolve(__dirname, 'dist');
   const isProduction =
     process.env.NODE_ENV === 'production' ||
@@ -1517,12 +1532,7 @@ export class ErrorOverlay extends HTMLElement {
                 middlewareMode: true,
                 hmr: false,
                 ws: false,
-                watch:
-                  process.env.DISABLE_HMR === 'true'
-                    ? null
-                    : {
-                        ignored: ['**/node_modules/**', '**/data/**', '**/.playwright-cli/**', '**/dist/**'],
-                      },
+                watch: null,
               },
               appType: 'spa',
             });
@@ -1537,9 +1547,8 @@ export class ErrorOverlay extends HTMLElement {
       return viteReadyPromise;
     };
 
-    // Warm up Vite in background without unhandled rejection risk
-    void ensureViteServer().catch((err) => {
-      console.error('Vite background warmup failed (will retry on request):', err);
+    app.head('/', (_req, res) => {
+      res.status(200).end();
     });
 
     app.use(async (req, res, next) => {
@@ -1550,20 +1559,66 @@ export class ErrorOverlay extends HTMLElement {
         next(err);
       }
     });
+
+    let warmupTimer: ReturnType<typeof setTimeout> | null = null;
+    scheduleViteWarmup = () => {
+      if (warmupTimer) clearTimeout(warmupTimer);
+      warmupTimer = setTimeout(() => {
+        warmupTimer = null;
+        void ensureViteServer().catch((err) => {
+          console.error('Vite background warmup failed (will retry on request):', err);
+        });
+      }, 150);
+      warmupTimer.unref();
+    };
+    cancelViteWarmup = () => {
+      if (warmupTimer) {
+        clearTimeout(warmupTimer);
+        warmupTimer = null;
+      }
+    };
   }
 
-  const { port, host } = resolveBindOptions();
+  const { port, host } = resolveBindOptions(isProduction);
   const httpServer = http.createServer(app);
-  httpServer.on('error', (err) => {
+  let bindRetries = 0;
+  const maxBindRetries = 25;
+  let retryTimer: ReturnType<typeof setTimeout> | null = null;
+  let isShuttingDown = false;
+
+  const listenOnPort = () => {
+    if (isShuttingDown) return;
+    httpServer.listen(port, host, () => {
+      bindRetries = 0;
+      console.log(`Server running at http://localhost:${port}`);
+      scheduleViteWarmup?.();
+    });
+  };
+
+  httpServer.on('error', (err: NodeJS.ErrnoException) => {
+    if (err.code === 'EADDRINUSE' && bindRetries < maxBindRetries && !isShuttingDown) {
+      bindRetries += 1;
+      console.warn(
+        `Port ${port} is still releasing (attempt ${bindRetries}/${maxBindRetries}), retrying in 300ms...`
+      );
+      retryTimer = setTimeout(listenOnPort, 300);
+      return;
+    }
     console.error(`HTTP server error on ${host}:${port}:`, err);
     process.exit(1);
   });
-  httpServer.listen(port, host, () => {
-    console.log(`Server running at http://localhost:${port}`);
-  });
+
+  listenOnPort();
 
   const shutdown = () => {
-    const forceTimer = setTimeout(() => process.exit(0), 1500);
+    if (isShuttingDown) return;
+    isShuttingDown = true;
+    cancelViteWarmup?.();
+    if (retryTimer) {
+      clearTimeout(retryTimer);
+      retryTimer = null;
+    }
+    const forceTimer = setTimeout(() => process.exit(0), 300);
     forceTimer.unref();
     httpServer.closeIdleConnections?.();
     httpServer.closeAllConnections?.();
@@ -1577,7 +1632,12 @@ export class ErrorOverlay extends HTMLElement {
   };
   process.once('SIGTERM', shutdown);
   process.once('SIGINT', shutdown);
+  process.once('SIGHUP', shutdown);
 }
+
+process.on('unhandledRejection', (reason) => {
+  console.error('[server] Unhandled promise rejection:', reason);
+});
 
 startServer().catch((err) => {
   console.error('Failed to start server:', err);

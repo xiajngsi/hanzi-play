@@ -82,7 +82,7 @@ export const StoryCharPictographRow: React.FC<StoryCharPictographRowProps> = ({
     <div
       id={`story-char-picto-${guide.char}`}
       data-testid={`story-char-picto-row-${guide.char}`}
-      className={`rounded-xl border p-3.5 transition-colors flex flex-col gap-2.5 ${
+      className={`avoid-break rounded-xl border p-3.5 transition-colors flex flex-col gap-2.5 ${
         isSelected
           ? 'border-teal-400 bg-teal-50/45 ring-1 ring-teal-300/70'
           : isRecognized
@@ -157,7 +157,7 @@ export const StoryCharPictographRow: React.FC<StoryCharPictographRowProps> = ({
             </p>
 
             {/* Line 3: Audio Pronunciation Controls (读音) */}
-            <div className="flex flex-wrap items-center gap-1.5 pt-0.5" data-testid="picto-row-audio">
+            <div className="no-print flex flex-wrap items-center gap-1.5 pt-0.5" data-testid="picto-row-audio">
               <button
                 type="button"
                 onClick={() => speakChinese(guide.sound.singleSpeakText, 0.62)}
@@ -189,7 +189,7 @@ export const StoryCharPictographRow: React.FC<StoryCharPictographRowProps> = ({
             </div>
 
             {imageError && (
-              <p role="alert" className="text-[11px] text-red-600 leading-snug">
+              <p role="alert" className="no-print text-[11px] text-red-600 leading-snug">
                 {imageError}
               </p>
             )}
@@ -197,7 +197,7 @@ export const StoryCharPictographRow: React.FC<StoryCharPictographRowProps> = ({
         </div>
 
         {/* Right: Compact Learning Actions */}
-        <div className="flex flex-wrap md:flex-col items-center md:items-end justify-end gap-1.5 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-amber-100">
+        <div className="no-print flex flex-wrap md:flex-col items-center md:items-end justify-end gap-1.5 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-amber-100">
           <div className="flex items-center gap-1.5">
             <button
               type="button"

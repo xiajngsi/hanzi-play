@@ -299,49 +299,49 @@ test('getOrderedStoryUnknownChars caps study list to MAX_STORY_LEARN_CHARS (5) w
   }
 });
 
-test('planStoryPrintPages creates spacious large-print 2-page layouts for <=5 character stories', () => {
-  assert.equal(computeStoryPrintFirstPageCapacity(4, 'storybook'), 5);
-  assert.equal(computeStoryPrintFirstPageCapacity(5, 'storybook'), 5);
-  assert.equal(computeStoryPrintFirstPageCapacity(6, 'storybook'), 4);
-  assert.equal(computeStoryPrintFirstPageCapacity(8, 'storybook'), 3);
-  assert.equal(computeStoryPrintFirstPageCapacity(5, 'read-and-trace'), 3);
+test('planStoryPrintPages creates spacious large-print 2-page layouts for <=5 character stories with large art and stroke order', () => {
+  assert.equal(computeStoryPrintFirstPageCapacity(3, 'storybook'), 3);
+  assert.equal(computeStoryPrintFirstPageCapacity(4, 'storybook'), 3);
+  assert.equal(computeStoryPrintFirstPageCapacity(6, 'storybook'), 2);
+  assert.equal(computeStoryPrintFirstPageCapacity(4, 'read-and-trace'), 3);
   assert.equal(computeStoryPrintFirstPageCapacity(6, 'read-and-trace'), 2);
 
-  // 5 chars with 5 visual lines (storybook) -> Page 1 gets Story + 5 large cards; Page 2 gets Chat + spacious Game
+  // 5 chars with 4 visual lines (storybook) -> Page 1 gets Hero Art + Story + 3 large cards with stroke order; Page 2 gets 2 cards + Chat + Game
   const five = Array.from({ length: 5 }, (_, i) => `字${i + 1}`);
-  const plan5 = planStoryPrintPages(five, 5, 'storybook');
+  const plan5 = planStoryPrintPages(five, 4, 'storybook');
   assert.equal(plan5.length, 2);
-  assert.equal(plan5[0].entries.length, 5);
+  assert.equal(plan5[0].entries.length, 3);
   assert.equal(plan5[0].showStoryHeader, true);
   assert.equal(plan5[0].showBedtimeChat, false);
   assert.equal(plan5[0].showLiteracyGame, false);
-  assert.equal(plan5[1].entries.length, 0);
+  assert.equal(plan5[1].entries.length, 2);
   assert.equal(plan5[1].showBedtimeChat, true);
   assert.equal(plan5[1].showLiteracyGame, true);
 
-  // 5 chars with 6 visual lines (storybook) -> Page 1 gets Story + 4 large cards; Page 2 gets 1 card + Chat + Game
+  // 5 chars with 6 visual lines (storybook) -> Page 1 gets 2 cards; Page 2 gets 3 cards + Chat + Game
   const plan5Long = planStoryPrintPages(five, 6, 'storybook');
   assert.equal(plan5Long.length, 2);
-  assert.equal(plan5Long[0].entries.length, 4);
-  assert.equal(plan5Long[1].entries.length, 1);
+  assert.equal(plan5Long[0].entries.length, 2);
+  assert.equal(plan5Long[1].entries.length, 3);
   assert.equal(plan5Long[1].showBedtimeChat, true);
   assert.equal(plan5Long[1].showLiteracyGame, true);
 
-  // 5 chars in read-and-trace mode (5 visual lines) -> Page 1 gets 3 large trace rows; Page 2 gets 2 rows + Chat + Game
-  const planTrace5 = planStoryPrintPages(five, 5, 'read-and-trace');
+  // 5 chars in read-and-trace mode (4 visual lines) -> Page 1 gets 3 large trace rows; Page 2 gets 2 rows + Chat + Game
+  const planTrace5 = planStoryPrintPages(five, 4, 'read-and-trace');
   assert.equal(planTrace5.length, 2);
   assert.equal(planTrace5[0].entries.length, 3);
   assert.equal(planTrace5[1].entries.length, 2);
   assert.equal(planTrace5[1].showBedtimeChat, true);
   assert.equal(planTrace5[1].showLiteracyGame, true);
 
-  // 3 chars with 5 visual lines (storybook) -> Page 1 gets Story + 3 large cards + Chat; Page 2 gets full-height Game
+  // 3 chars with 4 visual lines -> Page 1 gets Story + 3 large cards with stroke order; Page 2 gets Chat + Game
   const three = Array.from({ length: 3 }, (_, i) => `字${i + 1}`);
-  const plan3 = planStoryPrintPages(three, 5, 'storybook');
+  const plan3 = planStoryPrintPages(three, 4, 'storybook');
   assert.equal(plan3.length, 2);
   assert.equal(plan3[0].entries.length, 3);
-  assert.equal(plan3[0].showBedtimeChat, true);
+  assert.equal(plan3[0].showBedtimeChat, false);
   assert.equal(plan3[1].entries.length, 0);
+  assert.equal(plan3[1].showBedtimeChat, true);
   assert.equal(plan3[1].showLiteracyGame, true);
 
   // 1 char -> fits on 1 single page with chat and game
@@ -350,6 +350,23 @@ test('planStoryPrintPages creates spacious large-print 2-page layouts for <=5 ch
   assert.equal(plan1.length, 1);
   assert.equal(plan1[0].showBedtimeChat, true);
   assert.equal(plan1[0].showLiteracyGame, true);
+});
+
+test('all curated adventure stories stay strictly within 50 Chinese characters and keep target chars intact', () => {
+  for (const story of CURATED_BEDTIME_STORIES) {
+    const hanziTokens = story.sentences.flatMap((s) => s.tokens.filter((t) => !t.isPunctuation));
+    assert.ok(
+      hanziTokens.length > 0 && hanziTokens.length <= 50,
+      `Curated story "${story.title}" has ${hanziTokens.length} Chinese chars (must be <= 50)`
+    );
+    const fullText = story.sentences.map((s) => s.text).join('');
+    for (const target of story.targetChars) {
+      assert.ok(
+        fullText.includes(target),
+        `Curated story "${story.title}" is missing target char "${target}"`
+      );
+    }
+  }
 });
 
 test('buildStoryPrintGame generates deterministic 3-stage paper literacy game from story characters', () => {

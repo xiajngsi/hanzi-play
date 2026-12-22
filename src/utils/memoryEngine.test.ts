@@ -270,7 +270,7 @@ test('non-800 story chars like 请 marked stuck are prioritized #1 in planNextSt
   assert.equal(recipe.reviewItems[0].reason, 'stuck');
   assert.equal(recipe.reviewItems[0].badgeLabel, '重点复现');
   assert.equal(recipe.reviewItems[0].item.pinyin, 'qǐng');
-  assert.equal(recipe.reviewItems[0].item.word, '请你');
+  assert.equal(recipe.reviewItems[0].item.word, '请看');
 
   const summary = summarizeMemoryProgress(DAILY_800_CHARACTERS, nextProgress, '2026-05-01');
   assert.equal(summary.totalConsolidatingCount, 10);

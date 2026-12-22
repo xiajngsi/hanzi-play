@@ -87,7 +87,13 @@ import { RadicalsView } from './components/RadicalsView';
 import { Daily300View } from './components/Daily300View';
 import { ReadingHubView } from './components/ReadingHubView';
 import { WorkshopHubView } from './components/WorkshopHubView';
-import { CosmicLiteracyGame } from './components/CosmicLiteracyGame';
+const CosmicLiteracyGame = React.lazy(() =>
+  import('./components/CosmicLiteracyGame').then((mod) => ({ default: mod.CosmicLiteracyGame }))
+);
+const OceanFishingGame = React.lazy(() =>
+  import('./components/OceanFishingGame').then((mod) => ({ default: mod.OceanFishingGame }))
+);
+import { GamesHubView } from './components/GamesHubView';
 import { PrintStudioModal } from './components/PrintStudioModal';
 import { KnownCharsScreenerModal } from './components/KnownCharsScreenerModal';
 import { PhotoRecognizeModal } from './components/PhotoRecognizeModal';
@@ -100,16 +106,26 @@ const NAV_ITEMS: Array<{ id: AppTab; label: string }> = [
   { id: 'daily300', label: '800字库' },
   { id: 'reading', label: '识字阅读' },
   { id: 'workshop', label: '拼写工坊' },
-  { id: 'cosmic', label: '星际识字' },
+  { id: 'cosmic', label: '识字游戏' },
 ];
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>(() => {
     if (typeof window !== 'undefined') {
       const params = new URLSearchParams(window.location.search);
-      if (params.get('tab') === 'cosmic') return 'cosmic';
+      const t = params.get('tab');
+      if (t === 'cosmic' || t === 'fishing' || t === 'games') return 'cosmic';
     }
     return 'overview';
+  });
+  const [activeGameMode, setActiveGameMode] = useState<'hub' | 'fishing' | 'cosmic'>(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const t = params.get('tab');
+      if (t === 'fishing') return 'fishing';
+      if (t === 'cosmic') return 'cosmic';
+    }
+    return 'hub';
   });
   const [overviewSubTab, setOverviewSubTab] = useState<OverviewSubTab>('roadmap');
   const [readingSubTab, setReadingSubTab] = useState<ReadingSubTab>('bedtime');
@@ -221,18 +237,28 @@ export default function App() {
   }, [stories]);
 
   const formatCloudSyncError = useCallback((err: unknown): string => {
-    const raw = err instanceof Error ? err.message : String(err);
-    if (raw.includes('Quota exceeded') || raw.includes('resource-exhausted')) {
+    const raw = (err instanceof Error ? err.message : String(err)).toLowerCase();
+    if (raw.includes('quota exceeded') || raw.includes('resource-exhausted')) {
       return '今日云端同步次数已达上限，当前学习记录仍安全保存在本机，明天自动恢复同步。';
     }
-    if (raw.includes('permission-denied') || raw.includes('PERMISSION_DENIED')) {
+    if (raw.includes('permission-denied') || raw.includes('permission_denied')) {
       return '云端权限校验未通过，请重新登录 Google 账号后重试。';
     }
-    if (raw.includes('offline') || raw.includes('network')) {
+    if (raw.includes('offline') || raw.includes('network') || raw.includes('unavailable')) {
       return '网络连接不稳定，恢复网络后将自动继续同步云端。';
     }
     return '云端同步暂时异常，请点击重试。';
   }, []);
+
+  // Automatically retry cloud sync when browser connectivity recovers
+  useEffect(() => {
+    if (!cloudUser || cloudSyncState !== 'error') return;
+    const handleOnline = () => {
+      setCloudRetryTick((tick) => tick + 1);
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [cloudUser, cloudSyncState]);
 
   // Auth state observer
   useEffect(() => {
@@ -1150,16 +1176,46 @@ export default function App() {
     []
   );
 
-  if (activeTab === 'cosmic') {
+  if (activeTab === 'cosmic' && activeGameMode === 'cosmic') {
     return (
-      <CosmicLiteracyGame
-        progress={progress}
-        onExit={() => {
-          setActiveTab('overview');
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }}
-        onCompleteSession={handleCompleteCosmicSession}
-      />
+      <React.Suspense
+        fallback={
+          <div className="min-h-screen bg-[#06091A] text-white flex items-center justify-center text-sm">
+            正在进入星际识字舱…
+          </div>
+        }
+      >
+        <CosmicLiteracyGame
+          progress={progress}
+          onExit={() => {
+            setActiveGameMode('hub');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onCompleteSession={handleCompleteCosmicSession}
+        />
+      </React.Suspense>
+    );
+  }
+
+  if (activeTab === 'cosmic' && activeGameMode === 'fishing') {
+    return (
+      <React.Suspense
+        fallback={
+          <div className="min-h-screen bg-[#062947] text-white flex items-center justify-center text-sm">
+            正在潜入海底抓鱼海域…
+          </div>
+        }
+      >
+        <OceanFishingGame
+          progress={progress}
+          onExit={() => {
+            setActiveGameMode('hub');
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }}
+          onSwitchToCosmic={() => setActiveGameMode('cosmic')}
+          onCompleteSession={handleCompleteCosmicSession}
+        />
+      </React.Suspense>
     );
   }
 
@@ -1196,6 +1252,7 @@ export default function App() {
                   aria-current={active ? 'page' : undefined}
                   onClick={() => {
                     setActiveTab(item.id);
+                    if (item.id === 'cosmic') setActiveGameMode('hub');
                     window.scrollTo({ top: 0, behavior: 'smooth' });
                   }}
                   className={`relative py-5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
@@ -1269,7 +1326,10 @@ export default function App() {
                 key={item.id}
                 type="button"
                 aria-current={active ? 'page' : undefined}
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => {
+                  setActiveTab(item.id);
+                  if (item.id === 'cosmic') setActiveGameMode('hub');
+                }}
                 className={`px-2 py-1.5 rounded-md text-[11px] sm:text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer ${
                   active ? 'bg-teal-50 text-[#157A6E] font-semibold' : 'text-slate-600'
                 }`}
@@ -1462,6 +1522,14 @@ export default function App() {
             onUpdateSettings={handleUpdateSettings}
             onImportProgress={(next) => setProgress(next)}
             onOpenPedagogyCenter={handleOpenPedagogyCenter}
+          />
+        )}
+
+        {activeTab === 'cosmic' && activeGameMode === 'hub' && (
+          <GamesHubView
+            progress={progress}
+            onLaunchOceanFishing={() => setActiveGameMode('fishing')}
+            onLaunchCosmicGame={() => setActiveGameMode('cosmic')}
           />
         )}
       </main>

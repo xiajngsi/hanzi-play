@@ -13,6 +13,7 @@ import { RADICALS_80, RADICAL_BY_ID } from '../data/radicals80';
 import { WORD_BUILDER_FAMILIES } from '../data/wordBuilderFamilies';
 import { classifyCharacterGlobal, isGlobalCharKnownBucket } from './globalVocabEngine';
 import { getTodayDateKey } from './literacyEngine';
+import type { CraftToyThemeId } from './craftThemeEngine';
 
 export type RadicalCraftType =
   | 'pull-strip'
@@ -178,8 +179,8 @@ export const RADICAL_CRAFT_META: Record<RadicalCraftType, CraftTypeMeta> = {
     id: 'pull-strip',
     title: '偏旁识字抽拉卡',
     shortTitle: '偏旁抽拉卡',
-    subtitle: '拆成「有洞偏旁底卡」+「可拖动部件长条」，拉条在洞后滑动，洞里每次只露出 1 个字',
-    hardwareTip: '组件①与组件②按 1:1 毫米比例匹配：洞宽 24mm、长条格距 26mm，洞里绝不串字',
+    subtitle: '拆成「变脸有洞底卡」+「变装部件长条」，拉条滑动同时切换角色装扮与汉字，洞里只露 1 格',
+    hardwareTip: '组件①与组件②按 1:1 毫米匹配：单洞 25×52mm（上变脸·下拼字）、长条格距 26mm 绝不串格',
     defaultMaterial: 'cardstock-250',
     recommendedMaterials: ['cardstock-250', 'cardstock-180', 'plain-80'],
     components: [
@@ -187,21 +188,21 @@ export const RADICAL_CRAFT_META: Record<RadicalCraftType, CraftTypeMeta> = {
         role: 'part-a',
         code: '组件 ①',
         name: '有洞偏旁底卡',
-        description: '固定偏旁 + 精确镂空单字洞口 + 左右穿条切缝',
-        dimensionSpec: '底卡 136×116mm · 洞口 24×34mm · 穿缝高 38mm',
+        description: '固定偏旁 + 精确镂空「变脸+单字」双联动大洞口 + 左右穿条切缝',
+        dimensionSpec: '底卡 142×114mm · 变脸拼字洞 25×52mm · 穿缝高 56mm',
         defaultMaterial: 'cardstock-250',
         recommendedMaterials: ['cardstock-250', 'cardstock-180', 'plain-80'],
-        cutTip: '沿外虚线剪下底卡，再用美工刀划开洞口左右两道红虚线（或挖空中间方洞）',
+        cutTip: '沿外虚线剪下底卡，再用美工刀挖空中间红色方洞并划开左右穿条红线',
       },
       {
         role: 'part-b',
         code: '组件 ②',
-        name: '可拖动部件长条',
-        description: '独立长纸条排布 6 个部件与拉手，穿入底卡背面左右抽拉',
-        dimensionSpec: '长条 186×34mm · 每格 26mm（洞里严格只显 1 字）',
+        name: '可拖动变装部件长条',
+        description: '每格印有「字义变装卡通头像 + 拼音部件」，拉动一格角色瞬间换装拼新字',
+        dimensionSpec: '长条 184×52mm · 每格 26mm（每拉 1 格严格只显 1 变装+1 字）',
         defaultMaterial: 'cardstock-180',
         recommendedMaterials: ['cardstock-180', 'plain-80', 'cardstock-250'],
-        cutTip: '沿实线剪成长条（1 张 A4 含 3 条），从底卡背面穿入切缝即可顺滑拉动',
+        cutTip: '沿实线剪成长条（1 张 A4 含 2 条），从底卡背面穿入切缝即可顺滑变脸拉动',
       },
     ],
   },
@@ -209,8 +210,8 @@ export const RADICAL_CRAFT_META: Record<RadicalCraftType, CraftTypeMeta> = {
     id: 'radical-wheel',
     title: '偏旁识字转盘',
     shortTitle: '偏旁转盘',
-    subtitle: '拆成「上层有洞罩盘」+「下层花瓣转盘」两页 1:1 大尺寸打印，两脚钉一扣即转',
-    hardwareTip: '两盘分开独立满版打印（外径 178mm），中心 ⊕ 对齐穿两脚钉，洞口只显 1 个字',
+    subtitle: '拆成「上层变脸有洞罩盘」+「下层变装花瓣转盘」，转动一格同时换角色造型与部件拼字',
+    hardwareTip: '两盘分开满版 1:1 打印（外径 182mm），中心 ⊕ 对齐穿两脚钉，洞口同步露出变装头像+部件',
     defaultMaterial: 'cardstock-250',
     recommendedMaterials: ['cardstock-250', 'cardstock-180', 'plain-80'],
     components: [
@@ -218,18 +219,18 @@ export const RADICAL_CRAFT_META: Record<RadicalCraftType, CraftTypeMeta> = {
         role: 'part-a',
         code: '组件 ①',
         name: '上层有洞固定罩盘',
-        description: '印有固定偏旁、象形图标与 1 个精确镂空单字洞口',
-        dimensionSpec: '罩盘直径 132mm · 洞心距 R=42mm · 洞口 24×30mm',
+        description: '印有固定偏旁、主题徽章与 1 个精确镂空「变脸+单字」联动画窗',
+        dimensionSpec: '罩盘直径 136mm · 洞心距 R=44mm · 变脸拼字窗 24×38mm',
         defaultMaterial: 'cardstock-250',
         recommendedMaterials: ['cardstock-250', 'cardstock-180', 'plain-80'],
-        cutTip: '沿圆周虚线剪下，挖空红色虚线单字洞口，中心 ⊕ 扎孔',
+        cutTip: '沿圆周虚线剪下，挖空红色虚线变脸单字窗，中心 ⊕ 扎孔',
       },
       {
         role: 'part-b',
         code: '组件 ②',
-        name: '下层花瓣旋转底盘',
-        description: '内圈 6 个部件精确对齐上盘洞口，外圈绿白花瓣自带双注音组词',
-        dimensionSpec: '底盘直径 178mm · 部件轨距 R=42mm · 60°/格',
+        name: '下层变装花瓣旋转底盘',
+        description: '内圈 6 格自带「字义变装头像+部件」，外圈彩色花瓣印双注音组词与装扮名',
+        dimensionSpec: '底盘直径 182mm · 轨距 R=44mm · 60°/格（与上洞严丝合缝）',
         defaultMaterial: 'cardstock-250',
         recommendedMaterials: ['cardstock-250', 'cardstock-180', 'plain-80'],
         cutTip: '沿花瓣外廓剪下，中心 ⊕ 与上层罩盘对齐并用一枚 8mm 铜两脚钉固定',
@@ -240,8 +241,8 @@ export const RADICAL_CRAFT_META: Record<RadicalCraftType, CraftTypeMeta> = {
     id: 'stem-wheel',
     title: '换偏旁识字转盘',
     shortTitle: '换偏旁转盘',
-    subtitle: '拆成「上层母字有洞罩盘」+「下层偏旁花瓣转盘」，转动左洞换偏旁秒记一串形声字',
-    hardwareTip: '母字（如 工/青/包）固定在上盘右侧，旋转下盘在左侧单字洞口切换不同偏旁',
+    subtitle: '拆成「上层母字有洞罩盘」+「下层偏旁变装花瓣盘」，转动左洞换偏旁同步变装记形声字',
+    hardwareTip: '母字（如 工/青/包）固定在右，旋转下盘在左窗同时切换偏旁与字义变装造型',
     defaultMaterial: 'cardstock-250',
     recommendedMaterials: ['cardstock-250', 'cardstock-180', 'plain-80'],
     components: [
@@ -249,21 +250,21 @@ export const RADICAL_CRAFT_META: Record<RadicalCraftType, CraftTypeMeta> = {
         role: 'part-a',
         code: '组件 ①',
         name: '上层母字有洞罩盘',
-        description: '印有固定声旁母字 + 左侧单字镂空洞口',
-        dimensionSpec: '罩盘直径 132mm · 左洞心距 R=42mm · 洞口 24×30mm',
+        description: '印有固定声旁母字 + 左侧「变脸+偏旁」镂空联动画窗',
+        dimensionSpec: '罩盘直径 136mm · 左洞心距 R=44mm · 变脸偏旁窗 24×38mm',
         defaultMaterial: 'cardstock-250',
         recommendedMaterials: ['cardstock-250', 'cardstock-180', 'plain-80'],
-        cutTip: '沿圆周剪下，挖空左侧红色虚线偏旁洞口，中心 ⊕ 扎孔',
+        cutTip: '沿圆周剪下，挖空左侧红色虚线变脸偏旁洞口，中心 ⊕ 扎孔',
       },
       {
         role: 'part-b',
         code: '组件 ②',
-        name: '下层偏旁花瓣旋转盘',
-        description: '内圈 6 个偏旁与上盘左洞精准重合，外圈 6 片花瓣标双注音词',
-        dimensionSpec: '底盘直径 178mm · 偏旁轨距 R=42mm · 60°/格',
+        name: '下层偏旁变装花瓣盘',
+        description: '内圈 6 格印有「字义变装头像+偏旁」，外圈花瓣标双注音组词',
+        dimensionSpec: '底盘直径 182mm · 偏旁轨距 R=44mm · 60°/格',
         defaultMaterial: 'cardstock-250',
         recommendedMaterials: ['cardstock-250', 'cardstock-180', 'plain-80'],
-        cutTip: '沿花瓣剪下，中心 ⊕ 与组件①叠合穿一枚两脚钉即可旋转',
+        cutTip: '沿花瓣剪下，中心 ⊕ 与组件①叠合穿一枚两脚钉即可旋转变脸',
       },
     ],
   },
@@ -271,16 +272,16 @@ export const RADICAL_CRAFT_META: Record<RadicalCraftType, CraftTypeMeta> = {
     id: 'flip-peek',
     title: '偏旁翻翻洞洞猜字板',
     shortTitle: '翻翻猜字板',
-    subtitle: '拆成「上层六格翻门盖板」+「下层答案底板」，粘合顶部叠在一起掀门猜字',
-    hardwareTip: '上层 180g 轻卡耐反复翻折，下层 250g 厚卡挺括当底板，6 个翻门坐标 1:1 对齐',
+    subtitle: '拆成「神秘面罩翻门盖板」+「变装揭晓答案底板」，掀开神秘面罩瞬间揭晓变装与大字',
+    hardwareTip: '上层 180g 轻卡印神秘 ? 面罩翻门，下层 250g 厚卡印字义变装角色与大字，1:1 坐标对齐',
     defaultMaterial: 'cardstock-180',
     recommendedMaterials: ['cardstock-180', 'cardstock-250', 'plain-80'],
     components: [
       {
         role: 'part-a',
         code: '组件 ①',
-        name: '上层六格翻门盖板',
-        description: '印有「偏旁+部件=？」线索与猜字谜语，剪开三边即成小门',
+        name: '上层神秘面罩翻门盖板',
+        description: '印有戴着「?」神秘面罩的卡通角色与拼字线索，剪开三边成小门',
         dimensionSpec: '整板 180×226mm · 6 扇翻门各 86×68mm + 顶部 14mm 贴合条',
         defaultMaterial: 'cardstock-180',
         recommendedMaterials: ['cardstock-180', 'plain-80', 'cardstock-250'],
@@ -289,12 +290,12 @@ export const RADICAL_CRAFT_META: Record<RadicalCraftType, CraftTypeMeta> = {
       {
         role: 'part-b',
         code: '组件 ②',
-        name: '下层彩色答案底板',
-        description: '与上层 6 扇翻门严格坐标对齐，掀开小门直接看到大字、拼音与组词',
+        name: '下层变装揭晓答案底板',
+        description: '与上层 6 扇翻门严格坐标对齐，掀门摘下面罩揭晓对应字义变装与大字',
         dimensionSpec: '整板 180×226mm · 6 格答案区各 86×68mm（1:1 对齐）',
         defaultMaterial: 'cardstock-250',
         recommendedMaterials: ['cardstock-250', 'cardstock-180', 'plain-80'],
-        cutTip: '沿外边框裁齐，将组件①顶部白色粘合区涂胶贴紧即可完成翻翻书',
+        cutTip: '沿外边框裁齐，将组件①顶部白色粘合区涂胶贴紧即可完成翻翻变装书',
       },
     ],
   },
@@ -302,16 +303,16 @@ export const RADICAL_CRAFT_META: Record<RadicalCraftType, CraftTypeMeta> = {
     id: 'magnet-sticker',
     title: '冰箱磁贴 / 不干胶拼字套装',
     shortTitle: '磁贴与拼字板',
-    subtitle: '拆成「拼字任务底板」+「可移动软磁/贴纸字块」，字块精准落入底板凹槽拼新字',
-    hardwareTip: '底板用 250g 白卡打印摆桌面或贴冰箱，字块用 A4 软磁片/不干胶打印可反复拼搭',
+    subtitle: '拆成「变身拼字舞台底板」+「带变装头像的软磁/贴纸字块」，放进凹槽角色立刻变装拼新字',
+    hardwareTip: '底板用 250g 白卡摆桌面或贴冰箱，每块软磁/贴纸字块自带字义变装头像，拼字即换装',
     defaultMaterial: 'magnetic-sheet',
     recommendedMaterials: ['magnetic-sheet', 'sticker-matte', 'cardstock-250'],
     components: [
       {
         role: 'part-a',
         code: '组件 ①',
-        name: '拼字舞台与闯关底板',
-        description: '带 [偏旁槽]+[部件槽]=[拼字结果] 凹槽与 6 组亲子听写任务栏',
+        name: '变身拼字舞台底板',
+        description: '带 [偏旁槽]+[变装部件槽]=[变身新字舞台] 凹槽与 6 组亲子听写任务栏',
         dimensionSpec: '整板 182×228mm · 拼字凹槽 44×44mm',
         defaultMaterial: 'cardstock-250',
         recommendedMaterials: ['cardstock-250', 'cardstock-180', 'plain-80'],
@@ -320,12 +321,12 @@ export const RADICAL_CRAFT_META: Record<RadicalCraftType, CraftTypeMeta> = {
       {
         role: 'part-b',
         code: '组件 ②',
-        name: '可移动偏旁与部件字块',
-        description: '朱红偏旁块 × 4 + 墨黑部件块 × 8 + 奖励星贴，精确匹配底板凹槽',
+        name: '可移动变装磁贴/贴纸字块',
+        description: '朱红偏旁块 × 4 + 带字义变装卡通头像的部件块 × 8 + 奖励星贴',
         dimensionSpec: '每块字卡 40×40mm（精准放进组件① 44mm 凹槽）',
         defaultMaterial: 'magnetic-sheet',
         recommendedMaterials: ['magnetic-sheet', 'sticker-matte', 'cardstock-250'],
-        cutTip: 'A4 软磁片每次只放 1 张打印，晾干 2 分钟后沿虚线剪下即可吸冰箱/拼字',
+        cutTip: 'A4 软磁片每次只放 1 张打印，晾干 2 分钟后沿虚线剪下即可吸冰箱变装拼字',
       },
     ],
   },
@@ -711,6 +712,8 @@ export function getAllStemWheelOptions(
 export interface CraftPrintQueueItem {
   id: string;
   craftType: RadicalCraftType;
+  /** Cartoon toy theme skin applied to both Component A and Component B */
+  themeId: CraftToyThemeId;
   /** Used for pull-strip, radical-wheel, flip-peek, magnet-sticker */
   radicalId: number;
   /** Used for stem-wheel */
@@ -731,6 +734,7 @@ export interface CraftPrintPageSpec {
   pageId: string;
   queueItemId: string;
   craftType: RadicalCraftType;
+  themeId: CraftToyThemeId;
   /** Which physical component this A4 sheet prints */
   componentRole: CraftComponentRole;
   componentCode: string;
@@ -759,6 +763,7 @@ export function createDefaultCraftQueueItem(
   radicalId: number,
   options: {
     id?: string;
+    themeId?: CraftToyThemeId;
     stemId?: string;
     partAMaterialId?: EpsonMaterialId;
     partBMaterialId?: EpsonMaterialId;
@@ -771,6 +776,7 @@ export function createDefaultCraftQueueItem(
   return {
     id: options.id ?? `${craftType}-${options.stemId ?? radicalId}-${Date.now()}`,
     craftType,
+    themeId: options.themeId ?? 'auto-animal',
     radicalId,
     stemId: craftType === 'stem-wheel' ? options.stemId ?? 'stem-gong' : undefined,
     partAMaterialId: options.partAMaterialId ?? compA.defaultMaterial,
@@ -803,6 +809,7 @@ export function planEpsonPrintBatches(queue: CraftPrintQueueItem[]): EpsonPrintB
         pageId: `${item.id}-part-a`,
         queueItemId: item.id,
         craftType: item.craftType,
+        themeId: item.themeId ?? 'auto-animal',
         componentRole: 'part-a',
         componentCode: compA.code,
         componentName: compA.name,
@@ -821,6 +828,7 @@ export function planEpsonPrintBatches(queue: CraftPrintQueueItem[]): EpsonPrintB
         pageId: `${item.id}-part-b`,
         queueItemId: item.id,
         craftType: item.craftType,
+        themeId: item.themeId ?? 'auto-animal',
         componentRole: 'part-b',
         componentCode: compB.code,
         componentName: compB.name,
@@ -869,18 +877,32 @@ export function planEpsonPrintBatches(queue: CraftPrintQueueItem[]): EpsonPrintB
  */
 export function buildRecommendedMultiMaterialPack(
   activeRadicalId: number,
-  activeStemId = 'stem-gong'
+  activeStemId = 'stem-gong',
+  themeId: CraftToyThemeId = 'auto-animal'
 ): CraftPrintQueueItem[] {
   const rad = RADICAL_BY_ID.get(activeRadicalId) ?? RADICALS_80[0];
   return [
-    createDefaultCraftQueueItem('pull-strip', rad.id, { id: `pack-pull-${rad.id}` }),
-    createDefaultCraftQueueItem('radical-wheel', rad.id, { id: `pack-rwheel-${rad.id}` }),
+    createDefaultCraftQueueItem('pull-strip', rad.id, {
+      id: `pack-pull-${rad.id}`,
+      themeId,
+    }),
+    createDefaultCraftQueueItem('radical-wheel', rad.id, {
+      id: `pack-rwheel-${rad.id}`,
+      themeId: themeId === 'auto-animal' ? 'beatbox' : themeId,
+    }),
     createDefaultCraftQueueItem('stem-wheel', rad.id, {
       id: `pack-swheel-${activeStemId}`,
       stemId: activeStemId,
+      themeId: themeId === 'auto-animal' ? 'magic-train' : themeId,
     }),
-    createDefaultCraftQueueItem('flip-peek', rad.id, { id: `pack-flip-${rad.id}` }),
-    createDefaultCraftQueueItem('magnet-sticker', rad.id, { id: `pack-mag-${rad.id}` }),
+    createDefaultCraftQueueItem('flip-peek', rad.id, {
+      id: `pack-flip-${rad.id}`,
+      themeId: themeId === 'auto-animal' ? 'dino-adventure' : themeId,
+    }),
+    createDefaultCraftQueueItem('magnet-sticker', rad.id, {
+      id: `pack-mag-${rad.id}`,
+      themeId,
+    }),
   ];
 }
 

@@ -289,6 +289,18 @@ export type CheckInPosterTheme = 'storybook-color' | 'coloring-line';
 export type WordBuilderPrintStyle = 'both' | 'cutout-cards' | 'worksheet';
 export type WordBuilderPrintRange = 'single-family' | 'unknown-families' | 'all-families';
 
+export type StoryQuizGameId =
+  | 'match'
+  | 'blank'
+  | 'maze'
+  | 'detective'
+  | 'radical-magic'
+  | 'word-train'
+  | 'treasure-hunt'
+  | 'sentence-train';
+
+export type StoryPrintGameMode = 'smart' | 'all' | 'custom';
+
 export interface PrintConfig {
   scope: PrintScope;
   radicalId: number;
@@ -300,6 +312,9 @@ export interface PrintConfig {
   hideCardAnswers?: boolean;
   storyId?: string;
   storyPrintLayout?: StoryPrintLayout;
+  storyPrintGameMode?: StoryPrintGameMode;
+  storyPrintSelectedGames?: StoryQuizGameId[];
+  storyPrintGameSeed?: number;
   checkInPack?: CheckInPosterPack;
   checkInTheme?: CheckInPosterTheme;
   checkInShowPinyin?: boolean;

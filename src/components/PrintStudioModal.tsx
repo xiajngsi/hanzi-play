@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Download, Info, Loader2, Printer, X } from 'lucide-react';
+import { CheckCircle2, Download, Info, Loader2, Printer, RefreshCw, X } from 'lucide-react';
 import type {
   BedtimeStory,
   CharMemoryRecord,
@@ -8,7 +8,9 @@ import type {
   DailyTheme,
   PrintConfig,
   PrintScope,
+  StoryPrintGameMode,
   StoryPrintLayout,
+  StoryQuizGameId,
   WordBuilderPrintRange,
   WordBuilderPrintStyle,
 } from '../types/literacy';
@@ -27,6 +29,11 @@ import {
   getStoryCoreStudyChars,
   planStoryPrintPages,
 } from '../utils/storyEngine';
+import {
+  ALL_STORY_QUIZ_META,
+  resolveStoryPrintGames,
+  splitGamesAcrossPrintPages,
+} from '../utils/storyQuizEngine';
 import { countCheckInPages } from '../utils/checkInPosterEngine';
 import {
   buildStandalonePrintDocument,
@@ -165,6 +172,15 @@ export const PrintStudioModal: React.FC<PrintStudioModalProps> = ({
     [stories, config.storyId]
   );
   const storyPrintLayout: StoryPrintLayout = config.storyPrintLayout ?? 'storybook';
+  const storyPrintGameMode: StoryPrintGameMode = config.storyPrintGameMode ?? 'smart';
+  const storyPrintSelectedGames: StoryQuizGameId[] = config.storyPrintSelectedGames ?? [
+    'match',
+    'maze',
+    'detective',
+    'radical-magic',
+  ];
+  const storyPrintGameSeed = config.storyPrintGameSeed ?? 0;
+
   const storyPrintUnknownChars = useMemo(
     () =>
       selectedStory
@@ -177,17 +193,29 @@ export const PrintStudioModal: React.FC<PrintStudioModalProps> = ({
         : [],
     [selectedStory, recognizedChars, charMemory]
   );
-  const storyPrintPageCount = useMemo(
-    () =>
-      selectedStory
-        ? planStoryPrintPages(
-            storyPrintUnknownChars,
-            estimateStoryPrintVisualLines(selectedStory.sentences),
-            storyPrintLayout
-          ).length
-        : 1,
-    [selectedStory, storyPrintUnknownChars, storyPrintLayout]
-  );
+  const storyPrintPageCount = useMemo(() => {
+    if (!selectedStory) return 1;
+    const baseCount = planStoryPrintPages(
+      storyPrintUnknownChars,
+      estimateStoryPrintVisualLines(selectedStory.sentences),
+      storyPrintLayout
+    ).length;
+    const activeGames = resolveStoryPrintGames(
+      selectedStory,
+      storyPrintGameMode,
+      storyPrintSelectedGames,
+      storyPrintGameSeed
+    );
+    const { extraGamePages } = splitGamesAcrossPrintPages(activeGames, 2);
+    return baseCount + extraGamePages.length;
+  }, [
+    selectedStory,
+    storyPrintUnknownChars,
+    storyPrintLayout,
+    storyPrintGameMode,
+    storyPrintSelectedGames,
+    storyPrintGameSeed,
+  ]);
   const checkInPack: CheckInPosterPack = config.checkInPack ?? 'all';
   const checkInTheme: CheckInPosterTheme = config.checkInTheme ?? 'storybook-color';
   const checkInShowPinyin = config.checkInShowPinyin ?? true;
@@ -669,9 +697,39 @@ export const PrintStudioModal: React.FC<PrintStudioModalProps> = ({
                 }
                 className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
               >
-                <option value="storybook">大字绘本版（大字注音短文 + 5字内大图精学 + 轻量小游戏）</option>
-                <option value="read-and-trace">大字描红版（大字注音短文 + 大格描红 + 轻量小游戏）</option>
+                <option value="storybook">大字绘本版（大字注音短文 + 5字内大图精学 + 闯关游戏）</option>
+                <option value="read-and-trace">大字描红版（大字注音短文 + 大格描红 + 闯关游戏）</option>
               </select>
+
+              <select
+                aria-label="选择绘本闯关题型组合"
+                value={storyPrintGameMode}
+                onChange={(e) =>
+                  setConfig((prev) => ({
+                    ...prev,
+                    storyPrintGameMode: e.target.value as StoryPrintGameMode,
+                  }))
+                }
+                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
+              >
+                <option value="smart">闯关题：智能轮换（2关 · 大字不拥挤）</option>
+                <option value="all">闯关题：全套 8 关大礼包（自动加页）</option>
+                <option value="custom">闯关题：自选喜欢的题型</option>
+              </select>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setConfig((prev) => ({
+                    ...prev,
+                    storyPrintGameSeed: (prev.storyPrintGameSeed ?? 0) + 1,
+                  }))
+                }
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                <span>换一套题</span>
+              </button>
             </>
           )}
 
@@ -807,6 +865,48 @@ export const PrintStudioModal: React.FC<PrintStudioModalProps> = ({
             </label>
           </div>
         </div>
+
+        {/* Custom 8-Game Toggle Bar (shown when bedtime-story + custom game mode) */}
+        {config.scope === 'bedtime-story' && storyPrintGameMode === 'custom' && (
+          <div
+            className="mx-auto max-w-[1200px] mt-2.5 pt-2.5 border-t border-slate-100 flex flex-wrap items-center gap-2 text-xs"
+            data-testid="print-custom-games-bar"
+          >
+            <span className="font-semibold text-slate-600 shrink-0">
+              勾选题型（每 2 关自动排 1 页）：
+            </span>
+            {ALL_STORY_QUIZ_META.map((meta) => {
+              const checked = storyPrintSelectedGames.includes(meta.id);
+              return (
+                <button
+                  key={meta.id}
+                  type="button"
+                  role="checkbox"
+                  aria-checked={checked}
+                  onClick={() => {
+                    setConfig((prev) => {
+                      const cur = prev.storyPrintSelectedGames ?? storyPrintSelectedGames;
+                      const exists = cur.includes(meta.id);
+                      if (exists && cur.length <= 1) return prev; // Keep at least 1 game selected
+                      const next = exists
+                        ? cur.filter((id) => id !== meta.id)
+                        : [...cur, meta.id];
+                      return { ...prev, storyPrintSelectedGames: next };
+                    });
+                  }}
+                  className={`rounded-lg border px-2.5 py-1 font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    checked
+                      ? 'border-[#157A6E] bg-teal-50 text-teal-900'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  {checked ? '✓ ' : ''}
+                  {meta.shortTitle}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Printable A4 Pages Container */}
@@ -1116,6 +1216,9 @@ export const PrintStudioModal: React.FC<PrintStudioModalProps> = ({
             recognizedChars={recognizedChars}
             charMemory={charMemory}
             customImages={customImages}
+            gameMode={storyPrintGameMode}
+            selectedGames={storyPrintSelectedGames}
+            gameSeed={storyPrintGameSeed}
           />
         )}
 

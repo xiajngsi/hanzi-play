@@ -1,17 +1,28 @@
 import React, { useEffect } from 'react';
-import type { BedtimeStory, CharMemoryRecord, StoryPrintLayout } from '../types/literacy';
+import type {
+  BedtimeStory,
+  CharMemoryRecord,
+  StoryPrintGameMode,
+  StoryPrintLayout,
+  StoryQuizGameId,
+} from '../types/literacy';
 import { DAILY_800_CHARACTERS } from '../data/characters300';
 import { STORY_THEME_META } from '../data/curatedStories';
 import {
   MAX_STORY_LEARN_CHARS,
   buildStoryCharFourDimGuide,
-  buildStoryPrintGame,
   estimateStoryPrintVisualLines,
   getStoryCoreStudyChars,
   planStoryPrintPages,
   type StoryCharFourDimGuide,
-  type StoryPrintGameData,
 } from '../utils/storyEngine';
+import {
+  STORY_QUIZ_META_BY_ID,
+  buildStoryQuizSuite,
+  resolveStoryPrintGames,
+  splitGamesAcrossPrintPages,
+  type StoryQuizSuite,
+} from '../utils/storyQuizEngine';
 import { getStoryPrintCharBadge, type PrintCharRoleBadge } from '../utils/memoryEngine';
 import { makeCharPictographKey, makeIllustrationKey } from '../services/illustrationStore';
 import { prefetchHanziBatch } from '../services/hanziDataClient';
@@ -19,6 +30,7 @@ import { HanziSvgGlyph } from './HanziSvgGlyph';
 import { StorySceneArtwork } from './StorySceneArtwork';
 import { CharPictographVisual } from './CharPictographVisual';
 import { StrokeOrderStrip } from './StrokeOrderStrip';
+import { SinglePrintGameBlock } from './StoryPrintGameRenderers';
 
 interface BedtimeStoryPrintSheetProps {
   story: BedtimeStory;
@@ -28,6 +40,9 @@ interface BedtimeStoryPrintSheetProps {
   recognizedChars: Set<string>;
   charMemory?: Record<string, CharMemoryRecord>;
   customImages: Record<string, string>;
+  gameMode?: StoryPrintGameMode;
+  selectedGames?: StoryQuizGameId[];
+  gameSeed?: number;
 }
 
 interface PrintCharEntry {
@@ -84,70 +99,6 @@ const TraceBox: React.FC<{
 );
 
 /**
- * Large, unmistakable dashed orange Tianzige fill-in-the-blank box for young readers.
- */
-const FillInBlankBox: React.FC<{ size?: number; className?: string }> = ({
-  size = 38,
-  className = '',
-}) => (
-  <span
-    aria-label="填字方框"
-    data-testid="print-game-fill-box"
-    className={`relative inline-flex align-middle items-center justify-center rounded-[6px] border-2 border-dashed border-[#EA580C] bg-amber-50/80 shrink-0 ${className}`}
-    style={{ width: size, height: size }}
-  >
-    <svg
-      width={size - 4}
-      height={size - 4}
-      viewBox="0 0 100 100"
-      className="pointer-events-none"
-      aria-hidden="true"
-    >
-      <line
-        x1="50"
-        y1="4"
-        x2="50"
-        y2="96"
-        stroke="#F59E0B"
-        strokeOpacity="0.45"
-        strokeWidth="3"
-        strokeDasharray="8 8"
-      />
-      <line
-        x1="4"
-        y1="50"
-        x2="96"
-        y2="50"
-        stroke="#F59E0B"
-        strokeOpacity="0.45"
-        strokeWidth="3"
-        strokeDasharray="8 8"
-      />
-    </svg>
-  </span>
-);
-
-/**
- * Renders a masked word containing `□` with large Kai text and a spacious dashed fill box.
- */
-const MaskedWordDisplay: React.FC<{
-  text: string;
-  boxSize?: number;
-}> = ({ text, boxSize = 38 }) => {
-  const parts = text.split('□');
-  return (
-    <span className="inline-flex items-center gap-1.5 font-kai text-[24px] font-bold text-slate-900 leading-none">
-      {parts.map((part, i) => (
-        <React.Fragment key={i}>
-          {part && <span>{part}</span>}
-          {i < parts.length - 1 && <FillInBlankBox size={boxSize} />}
-        </React.Fragment>
-      ))}
-    </span>
-  );
-};
-
-/**
  * Spacious, large-print, low-density pictograph learning row for `storybook` mode.
  * Keeps only high-signal elements for 4–6 year olds:
  * [Big Pictograph] → [Pinyin + Big Dual-Color Tianzige] | [Big Word + Formula + 1-line cue] | [☐ 认识]
@@ -161,59 +112,64 @@ const PrintPictographRow: React.FC<{
 
   return (
     <div
-      className="avoid-break rounded-2xl border border-amber-200/90 bg-[#FFFDF7] px-3.5 py-2 flex items-center justify-between gap-3"
+      className="avoid-break rounded-2xl border border-amber-200/90 bg-[#FFFDF7] px-3.5 py-2.5 space-y-2"
       data-testid={`print-picto-card-${entry.char}`}
     >
-      <div className="flex items-center gap-3 min-w-0 flex-1">
-        {/* Large Pictograph Illustration */}
-        <div className="h-[52px] w-[52px] shrink-0 rounded-xl border border-amber-200 bg-white overflow-hidden">
-          <CharPictographVisual
-            char={guide.char}
-            radicalId={guide.visual.radicalId}
-            customImageUrl={pictographUrl}
-            alt={`${guide.char}（${guide.meaning.word}）形象画`}
-          />
-        </div>
-
-        <span className="text-amber-500 text-base font-bold shrink-0" aria-hidden="true">
-          →
-        </span>
-
-        {/* Large Pinyin + Dual-Color Tianzige Character */}
-        <div className="shrink-0 flex flex-col items-center">
-          <span className="text-[12px] font-bold text-[#157A6E] leading-none mb-1">
-            {guide.pinyin.pinyin || '\u00A0'}
-          </span>
-          <HanziSvgGlyph
-            char={guide.char}
-            size={46}
-            mode="solid"
-            dualColor={true}
-            gridStyle={gridStyle}
-            borderColor="#CBD5E1"
-          />
-        </div>
-
-        {/* Clean 2-Line Word + Formula + 1-Line Kid Memory Cue */}
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-tight">
-            <PrintRoleTag badge={entry.roleBadge} />
-            {guide.meaning.word && guide.meaning.word !== guide.char && (
-              <span className="text-[16px] font-bold text-slate-900">{guide.meaning.word}</span>
-            )}
-            <span className="text-[13px] font-semibold text-[#C2410C]">{guide.shape.formula}</span>
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          {/* Enlarged Pictograph Illustration */}
+          <div className="h-[64px] w-[64px] shrink-0 rounded-xl border border-amber-200 bg-white overflow-hidden">
+            <CharPictographVisual
+              char={guide.char}
+              radicalId={guide.visual.radicalId}
+              customImageUrl={pictographUrl}
+              alt={`${guide.char}（${guide.meaning.word}）形象画`}
+            />
           </div>
-          <p className="text-[12px] text-slate-600 leading-snug truncate">{memoryLine}</p>
+
+          <span className="text-amber-500 text-base font-bold shrink-0" aria-hidden="true">
+            →
+          </span>
+
+          {/* Large Pinyin + Dual-Color Tianzige Character */}
+          <div className="shrink-0 flex flex-col items-center">
+            <span className="text-[12px] font-bold text-[#157A6E] leading-none mb-1">
+              {guide.pinyin.pinyin || '\u00A0'}
+            </span>
+            <HanziSvgGlyph
+              char={guide.char}
+              size={52}
+              mode="solid"
+              dualColor={true}
+              gridStyle={gridStyle}
+              borderColor="#CBD5E1"
+            />
+          </div>
+
+          {/* Clean 2-Line Word + Formula + 1-Line Kid Memory Cue */}
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 leading-tight">
+              <PrintRoleTag badge={entry.roleBadge} />
+              {guide.meaning.word && guide.meaning.word !== guide.char && (
+                <span className="text-[17px] font-bold text-slate-900">{guide.meaning.word}</span>
+              )}
+              <span className="text-[13px] font-semibold text-[#C2410C]">{guide.shape.formula}</span>
+            </div>
+            <p className="text-[12.5px] text-slate-600 leading-snug truncate">{memoryLine}</p>
+          </div>
+        </div>
+
+        {/* Single Clean Recognition Check Box */}
+        <div className="shrink-0 pl-3 border-l border-amber-200/70">
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 whitespace-nowrap">
+            <span className="inline-block h-4 w-4 rounded border-2 border-slate-400 bg-white" />
+            认识
+          </span>
         </div>
       </div>
 
-      {/* Single Clean Recognition Check Box */}
-      <div className="shrink-0 pl-3 border-l border-amber-200/70">
-        <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 whitespace-nowrap">
-          <span className="inline-block h-4 w-4 rounded border-2 border-slate-400 bg-white" />
-          认识
-        </span>
-      </div>
+      {/* Explicit Stroke Order Sequence & Step-by-Step Diagrams for Every Character */}
+      <StrokeOrderStrip char={entry.char} printMode={true} compact={true} />
     </div>
   );
 };
@@ -250,143 +206,69 @@ const BedtimeChatFooter: React.FC<{
 );
 
 /**
- * Large-print, low-density 2-stage paper literacy game for Page 2:
- * Stage 1: 看图连一连 (Big pictograph + big masked word -> wide pencil lane -> big dashed circle char)
- * Stage 2: 故事选字填空 (Big word bank + full-width large Kai sentences with big Tianzige boxes)
+ * Flexible large-print paper literacy game sheet section supporting any subset of the 8 rule-based games.
  */
 const StoryPrintGameSection: React.FC<{
   storyTitle: string;
-  game: StoryPrintGameData;
+  suite: StoryQuizSuite;
+  gameIds: StoryQuizGameId[];
+  stageOffset?: number;
   pictographByChar: Map<string, string | null>;
   overflowEntryCount?: number;
-}> = ({ storyTitle, game, pictographByChar, overflowEntryCount = 0 }) => {
+  isBonusPage?: boolean;
+}> = ({
+  storyTitle,
+  suite,
+  gameIds,
+  stageOffset = 0,
+  pictographByChar,
+  overflowEntryCount = 0,
+  isBonusPage = false,
+}) => {
   const compact = overflowEntryCount > 0;
-  const maxItems = overflowEntryCount >= 2 ? 2 : overflowEntryCount === 1 ? 3 : 4;
-  const matchCount = Math.min(maxItems, game.matchLeft.length);
-  const matchLeftSlice = game.matchLeft.slice(0, matchCount);
-  const matchLeftSet = new Set(matchLeftSlice.map((m) => m.char));
-  const matchRightSlice = game.matchRightChars.filter((ch) => matchLeftSet.has(ch));
-  const blanksSlice = game.blanks.slice(0, overflowEntryCount >= 2 ? 2 : 3);
+  const starMarks = gameIds.map(() => '☆').join(' ');
 
   return (
     <div
       className={`avoid-break rounded-2xl border-2 border-teal-200/90 bg-gradient-to-b from-teal-50/35 to-white flex flex-col justify-between ${
         compact ? 'p-3.5 space-y-3' : 'flex-1 p-5 space-y-4'
       }`}
-      data-testid="print-story-literacy-game"
+      data-testid={isBonusPage ? `print-story-literacy-game-bonus-${stageOffset}` : 'print-story-literacy-game'}
     >
       {/* Clean Header */}
       <div className="flex items-center justify-between gap-2 border-b border-teal-100 pb-2">
         <h2 className="text-[16px] font-bold text-slate-900">
-          趣味识字小游戏 · 《{storyTitle}》
+          {isBonusPage
+            ? `趣味识字加餐闯关（续） · 《${storyTitle}》`
+            : `趣味识字小游戏 · 《${storyTitle}》`}
         </h2>
         <div className="shrink-0 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-900">
-          闯关奖章：☆ ☆
+          闯关奖章：{starMarks}
         </div>
       </div>
 
-      {/* Stage 1: 看图连一连 (Full-width roomy pencil matching) */}
-      <div
-        className={`rounded-2xl border border-amber-200 bg-[#FFFDF8] ${
-          compact ? 'p-3 space-y-2' : 'p-4 space-y-3'
-        }`}
-        data-testid="print-game-stage-match"
-      >
-        <p className="text-[14px] font-bold text-[#C2410C]">第一关 · 看图连一连</p>
-
-        <div className={compact ? 'space-y-2' : 'space-y-3'}>
-          {matchLeftSlice.map((item, idx) => {
-            const rightChar = matchRightSlice[idx] ?? item.char;
-            const pictoUrl = pictographByChar.get(item.char) ?? null;
-            return (
-              <div
-                key={item.char}
-                className="grid grid-cols-[minmax(0,1.25fr)_minmax(72px,0.7fr)_72px] items-center gap-2"
-              >
-                {/* Left: Big Pictograph + Large Masked Word + Anchor Dot */}
-                <div className="flex items-center justify-between gap-2.5 rounded-xl border border-amber-200/80 bg-white px-3 py-1.5">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div
-                      className={`${
-                        compact ? 'h-11 w-11' : 'h-[52px] w-[52px]'
-                      } shrink-0 rounded-lg border border-amber-100 bg-white overflow-hidden`}
-                    >
-                      <CharPictographVisual
-                        char={item.char}
-                        radicalId={item.radicalId}
-                        customImageUrl={pictoUrl}
-                        alt="连线提示图"
-                      />
-                    </div>
-                    <MaskedWordDisplay text={item.maskedWord} boxSize={compact ? 34 : 38} />
-                  </div>
-                  <span className="h-3 w-3 rounded-full bg-amber-500 shrink-0" aria-hidden="true" />
-                </div>
-
-                {/* Wide Blank Drawing Lane for Pencil Line */}
-                <div className="h-full" aria-hidden="true" />
-
-                {/* Right: Anchor Dot + Large Target Character Circle */}
-                <div className="flex items-center justify-end gap-2">
-                  <span className="h-3 w-3 rounded-full bg-teal-600 shrink-0" aria-hidden="true" />
-                  <div
-                    className={`${
-                      compact ? 'h-12 w-12 text-[26px]' : 'h-[54px] w-[54px] text-[28px]'
-                    } rounded-full border-2 border-dashed border-teal-400 bg-white flex items-center justify-center font-kai font-bold text-slate-900 shrink-0`}
-                  >
-                    {rightChar}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Stage 2: 故事选字填空 (Full-width large Kai sentences) */}
-      <div
-        className={`rounded-2xl border border-teal-200 bg-[#F8FFFD] ${
-          compact ? 'p-3 space-y-2.5' : 'p-4 space-y-3.5'
-        }`}
-        data-testid="print-game-stage-blank"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-[14px] font-bold text-[#157A6E]">第二关 · 故事选字填空</p>
-          <div className="rounded-xl border border-teal-200/80 bg-white px-3 py-1 flex items-center gap-2">
-            <span className="text-xs font-bold text-teal-800">选字宝箱：</span>
-            {game.blankBank.map((ch) => (
-              <span
-                key={ch}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-teal-50/70 font-kai text-[21px] font-bold text-slate-900"
-              >
-                {ch}
-              </span>
-            ))}
-          </div>
-        </div>
-
-        <ol className={compact ? 'space-y-2' : 'space-y-3'}>
-          {blanksSlice.map((blank, idx) => (
-            <li
-              key={`${blank.char}-${idx}`}
-              className={`rounded-xl border border-slate-200 bg-white px-4 ${
-                compact ? 'py-2' : 'py-3'
-              } text-slate-900 flex items-center gap-2.5`}
-            >
-              <span className="text-sm font-bold text-teal-700 shrink-0">{idx + 1}.</span>
-              <span className="font-kai text-[21px] leading-relaxed">
-                {blank.before}
-                <FillInBlankBox size={compact ? 36 : 40} className="mx-1.5" />
-                {blank.after}
-              </span>
-            </li>
-          ))}
-        </ol>
+      {/* Rendered Game Stages */}
+      <div className={compact ? 'space-y-3' : 'flex-1 flex flex-col justify-evenly gap-4'}>
+        {gameIds.map((gid, idx) => (
+          <SinglePrintGameBlock
+            key={`${gid}-${stageOffset + idx}`}
+            gameId={gid}
+            stageIndex={stageOffset + idx}
+            suite={suite}
+            pictographByChar={pictographByChar}
+            compact={compact}
+            overflowEntryCount={overflowEntryCount}
+          />
+        ))}
       </div>
 
       {/* Clean Parent Signature Bar */}
       <div className="pt-1.5 border-t border-teal-100 flex items-center justify-between text-[13px] text-slate-700">
-        <span className="font-semibold text-teal-900">☆ 连对啦　　☆ 填对啦</span>
+        <span className="font-semibold text-teal-900">
+          {gameIds
+            .map((gid) => `☆ ${STORY_QUIZ_META_BY_ID.get(gid)?.shortTitle ?? '闯关'}`)
+            .join('　　')}
+        </span>
         <span>家长点赞签名：________________</span>
       </div>
     </div>
@@ -401,6 +283,9 @@ export const BedtimeStoryPrintSheet: React.FC<BedtimeStoryPrintSheetProps> = ({
   recognizedChars,
   charMemory,
   customImages,
+  gameMode = 'smart',
+  selectedGames,
+  gameSeed = 0,
 }) => {
   const themeLabel = STORY_THEME_META[story.theme]?.label ?? '睡前微阅读';
 
@@ -436,13 +321,18 @@ export const BedtimeStoryPrintSheet: React.FC<BedtimeStoryPrintSheetProps> = ({
   });
 
   const pictographByChar = new Map(entries.map((e) => [e.char, e.pictographUrl]));
-  const gameData = buildStoryPrintGame(
+  const quizSuite = buildStoryQuizSuite(
     story,
     entries.map((e) => e.char),
-    story.reviewChars
+    story.reviewChars,
+    gameSeed
   );
+  const resolvedGameIds = resolveStoryPrintGames(story, gameMode, selectedGames, gameSeed);
+  const { primaryPageGames, extraGamePages } = splitGamesAcrossPrintPages(resolvedGameIds, 2);
+
   const visualLines = estimateStoryPrintVisualLines(story.sentences);
   const pagePlans = planStoryPrintPages(entries, visualLines, layout);
+  const grandTotalPages = pagePlans.length + extraGamePages.length;
 
   const charsKey = orderedUnknown.chars.join('');
   useEffect(() => {
@@ -461,7 +351,7 @@ export const BedtimeStoryPrintSheet: React.FC<BedtimeStoryPrintSheetProps> = ({
     <>
       {pagePlans.map((plan) => {
         const isFirstPage = plan.pageNumber === 1;
-        const isLastPage = plan.pageNumber === plan.totalPages;
+        const isLastPage = plan.pageNumber === grandTotalPages;
         const overflowEntryCount = !plan.showStoryHeader ? plan.entries.length : 0;
 
         return (
@@ -487,39 +377,38 @@ export const BedtimeStoryPrintSheet: React.FC<BedtimeStoryPrintSheetProps> = ({
                 <span>
                   {isFirstPage
                     ? '小读者：__________   日期：__________'
-                    : `《${story.title}》 · 第 ${plan.pageNumber}/${plan.totalPages} 页`}
+                    : `《${story.title}》 · 第 ${plan.pageNumber}/${grandTotalPages} 页`}
                 </span>
               </div>
 
-              {/* Page 1: Enlarged Story Title, Illustration & Large-Print Full-Pinyin Story */}
+              {/* Page 1: Enlarged Story Title, Big Picture-Book Illustration & Large-Print Full-Pinyin Story */}
               {plan.showStoryHeader && (
                 <div className="space-y-3 shrink-0">
-                  <div className="grid grid-cols-[1.35fr_1fr] gap-4 items-center">
-                    <div className="space-y-2.5">
-                      <h1 className="text-[26px] font-bold text-slate-900 tracking-wide leading-tight">
-                        {issuePrefix}《{story.title}》
-                      </h1>
-                      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
-                        <span className="font-semibold">
-                          {orderedUnknown.isReviewFallback
-                            ? `温故复习（${entries.length}字）：`
-                            : `今日生字（${entries.length}字）：`}
-                        </span>
-                        <strong className="font-kai text-[20px] font-bold text-[#C2410C] tracking-[0.22em]">
-                          {entries.map((e) => e.char).join(' ')}
-                        </strong>
-                      </div>
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <h1 className="text-[26px] font-bold text-slate-900 tracking-wide leading-tight">
+                      {issuePrefix}《{story.title}》
+                    </h1>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                      <span className="font-semibold">
+                        {orderedUnknown.isReviewFallback
+                          ? `温故复习（${entries.length}字）：`
+                          : `今日生字（${entries.length}字）：`}
+                      </span>
+                      <strong className="font-kai text-[21px] font-bold text-[#C2410C] tracking-[0.22em]">
+                        {entries.map((e) => e.char).join(' ')}
+                      </strong>
                     </div>
+                  </div>
 
-                    <div className="rounded-2xl overflow-hidden border border-slate-300 bg-slate-50 max-h-[136px]">
-                      <StorySceneArtwork
-                        theme={story.theme}
-                        title={story.title}
-                        imageUrl={imageUrl}
-                        printMode={true}
-                        compact={true}
-                      />
-                    </div>
+                  {/* Full-Width Large Picture-Book Hero Illustration */}
+                  <div className="w-full rounded-2xl overflow-hidden border border-slate-300 bg-slate-50">
+                    <StorySceneArtwork
+                      theme={story.theme}
+                      title={story.title}
+                      imageUrl={imageUrl}
+                      printMode={true}
+                      printHero={true}
+                    />
                   </div>
 
                   {/* Large-Print Full-Pinyin Kai Story Body */}
@@ -591,7 +480,9 @@ export const BedtimeStoryPrintSheet: React.FC<BedtimeStoryPrintSheetProps> = ({
                         : `本篇核心生字（续 · ${plan.entries.length} 字）`}
                     </span>
                     <span className="font-normal text-xs text-slate-500">
-                      {isTraceMode ? `${gridStyle === 'mizige' ? '米字格' : '田字格'}大字描红` : '看图认字记词'}
+                      {isTraceMode
+                        ? `${gridStyle === 'mizige' ? '米字格' : '田字格'}大字描红 · 附笔顺`
+                        : '看图认字 · 附笔画顺序'}
                     </span>
                   </div>
 
@@ -611,7 +502,7 @@ export const BedtimeStoryPrintSheet: React.FC<BedtimeStoryPrintSheetProps> = ({
                         >
                           <div className="flex items-center justify-between gap-2.5">
                             <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                              <div className="h-[50px] w-[50px] shrink-0 rounded-xl border border-amber-200 bg-white overflow-hidden">
+                              <div className="h-[60px] w-[60px] shrink-0 rounded-xl border border-amber-200 bg-white overflow-hidden">
                                 <CharPictographVisual
                                   char={entry.guide.char}
                                   radicalId={entry.guide.visual.radicalId}
@@ -680,11 +571,13 @@ export const BedtimeStoryPrintSheet: React.FC<BedtimeStoryPrintSheetProps> = ({
                 </div>
               )}
 
-              {/* Spacious 2-Stage Literacy Game */}
-              {plan.showLiteracyGame && (
+              {/* Spacious Multi-Stage Literacy Game */}
+              {plan.showLiteracyGame && primaryPageGames.length > 0 && (
                 <StoryPrintGameSection
                   storyTitle={story.title}
-                  game={gameData}
+                  suite={quizSuite}
+                  gameIds={primaryPageGames}
+                  stageOffset={0}
                   pictographByChar={pictographByChar}
                   overflowEntryCount={overflowEntryCount}
                 />
@@ -695,11 +588,57 @@ export const BedtimeStoryPrintSheet: React.FC<BedtimeStoryPrintSheetProps> = ({
             <div className="mt-2 pt-1.5 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500 shrink-0">
               <span>
                 {!isLastPage
-                  ? '翻页继续：亲子聊一聊与趣味识字小游戏'
+                  ? '翻页继续：更多趣味识字闯关题'
                   : `字趣启蒙 · 《${story.title}》`}
               </span>
               <span>
-                第 {plan.pageNumber} / {plan.totalPages} 页
+                第 {plan.pageNumber} / {grandTotalPages} 页
+              </span>
+            </div>
+          </section>
+        );
+      })}
+
+      {/* Extra Dedicated Large-Print A4 Game Worksheet Pages (2 games per spacious page) */}
+      {extraGamePages.map((pageGames, extraIdx) => {
+        const pageNum = pagePlans.length + extraIdx + 1;
+        const stageOffset = primaryPageGames.length + extraIdx * 2;
+        const isLastBonus = pageNum === grandTotalPages;
+        return (
+          <section
+            key={`bonus-game-page-${pageNum}`}
+            className="print-page rounded-lg border border-slate-300 bg-white p-5 shadow-sm flex flex-col justify-between min-h-[1060px] print:min-h-[274mm]"
+            data-testid={`print-sheet-story-bonus-p${pageNum}`}
+          >
+            <div className="flex-1 flex flex-col gap-3">
+              <div className="flex items-center justify-between text-xs text-slate-500 border-b border-slate-200 pb-1.5 shrink-0">
+                <span>
+                  字趣启蒙 · {issuePrefix}绘本趣味闯关加餐纸 · {themeLabel}
+                </span>
+                <span>
+                  《{story.title}》 · 第 {pageNum}/{grandTotalPages} 页
+                </span>
+              </div>
+
+              <StoryPrintGameSection
+                storyTitle={story.title}
+                suite={quizSuite}
+                gameIds={pageGames}
+                stageOffset={stageOffset}
+                pictographByChar={pictographByChar}
+                overflowEntryCount={0}
+                isBonusPage={true}
+              />
+            </div>
+
+            <div className="mt-2 pt-1.5 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500 shrink-0">
+              <span>
+                {!isLastBonus
+                  ? '翻页继续：下一组趣味闯关小游戏'
+                  : `字趣启蒙 · 《${story.title}》全套闯关完成！`}
+              </span>
+              <span>
+                第 {pageNum} / {grandTotalPages} 页
               </span>
             </div>
           </section>

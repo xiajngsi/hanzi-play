@@ -5,6 +5,7 @@ import {
   BookOpen,
   Check,
   CheckCircle2,
+  Download,
   Image as ImageIcon,
   Loader2,
   Play,
@@ -45,12 +46,21 @@ import { speakChinese, speakLinesSequentially, stopSpeaking } from '../services/
 import { makeCharPictographKey } from '../services/illustrationStore';
 import { makeStoryIllustrationKey } from '../services/storyStore';
 import { prefetchHanziBatch } from '../services/hanziDataClient';
+import {
+  buildStandalonePrintDocument,
+  collectActiveDocumentCss,
+  downloadStandalonePrintFile,
+  sanitizePrintFilename,
+  serializeContainerWithEmbeddedImages,
+  triggerDirectPrint,
+} from '../utils/printHelper';
 import { StorySceneArtwork } from './StorySceneArtwork';
 import { StoryCharFourDimCard, StoryCharPictographRow } from './StoryCharFourDimCard';
 import {
   StoryRecognitionBreakdown,
   StoryRecognitionLegendBar,
 } from './StoryRecognitionBreakdown';
+import { StoryInteractiveQuizPanel } from './StoryInteractiveQuizPanel';
 
 interface BedtimeReadingViewProps {
   progress: LearningProgress;
@@ -155,8 +165,11 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
     storyId: string;
     summary: StorySettlementSummary;
   } | null>(null);
+  const [isDirectPrinting, setIsDirectPrinting] = useState(false);
+  const [directPrintBlocked, setDirectPrintBlocked] = useState(false);
 
   const stopAudioRef = useRef<(() => void) | null>(null);
+  const storyPrintRef = useRef<HTMLDivElement | null>(null);
 
   const activeStory = useMemo(
     () => stories.find((s) => s.id === activeStoryId) ?? stories[0],
@@ -172,6 +185,7 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
     setActiveSentenceIdx(null);
     setInspectedToken(null);
     setStuckCharsDraft(activeStory?.stuckChars ?? []);
+    setDirectPrintBlocked(false);
   }, [activeStory?.id]);
 
   useEffect(() => {
@@ -417,14 +431,45 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
     activeInspectToken && orderedUnknown.chars.includes(activeInspectToken.char)
   );
 
+  const handleDirectPrintThisPage = async () => {
+    if (!activeStory || !storyPrintRef.current || isDirectPrinting) return;
+    setIsDirectPrinting(true);
+    setDirectPrintBlocked(false);
+    try {
+      const result = await triggerDirectPrint(storyPrintRef.current, {
+        title: `《${activeStory.title}》- 识字阅读单`,
+      });
+      if (result === 'blocked') {
+        setDirectPrintBlocked(true);
+      }
+    } finally {
+      setIsDirectPrinting(false);
+    }
+  };
+
+  const handleDownloadExactPageHtml = async () => {
+    if (!activeStory || !storyPrintRef.current) return;
+    const title = `《${activeStory.title}》- 识字阅读单`;
+    const bodyHtml = await serializeContainerWithEmbeddedImages(storyPrintRef.current);
+    const html = buildStandalonePrintDocument({
+      title,
+      bodyHtml,
+      cssText: collectActiveDocumentCss(),
+      origin: window.location.origin,
+    });
+    downloadStandalonePrintFile(sanitizePrintFilename(title), html);
+    setDirectPrintBlocked(false);
+  };
+
   if (!activeStory) return null;
 
   const themeInfo = STORY_THEME_META[activeStory.theme] ?? STORY_THEME_META['warm-daily'];
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.65fr)_minmax(320px,1fr)] gap-6 items-start">
-      {/* LEFT ZONE: Picture-Book Interactive Reading Stage */}
-      <article className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
+    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.65fr)_minmax(320px,1fr)] gap-6 items-start print:block">
+      {/* LEFT ZONE: Picture-Book Interactive Reading Stage (prints directly as-is minus buttons) */}
+      <div ref={storyPrintRef} data-testid="bedtime-story-direct-print-root">
+      <article className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden print:border-0 print:shadow-none print:rounded-none">
         {/* Story Header & Playback Controls */}
         <div className="px-5 sm:px-7 pt-6 pb-4 border-b border-slate-100 space-y-4">
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -473,16 +518,39 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
 
             <button
               type="button"
-              onClick={() => onOpenPrintStory(activeStory.id)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#157A6E] px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-[#0F5E55] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              disabled={isDirectPrinting}
+              onClick={() => void handleDirectPrintThisPage()}
+              data-testid="direct-print-story-page-btn"
+              className="no-print inline-flex items-center gap-1.5 rounded-lg bg-[#157A6E] px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-[#0F5E55] disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Printer className="h-4 w-4" />
-              <span>打印本篇阅读单</span>
+              {isDirectPrinting ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Printer className="h-4 w-4" />
+              )}
+              <span>{isDirectPrinting ? '正在打开打印…' : '打印本篇阅读单'}</span>
             </button>
           </div>
 
+          {directPrintBlocked && (
+            <div
+              role="status"
+              className="no-print rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2"
+            >
+              <span>当前预览窗口限制了系统打印弹窗，可下载本页独立打印文件或按 Ctrl+P / ⌘+P 打印。</span>
+              <button
+                type="button"
+                onClick={() => void handleDownloadExactPageHtml()}
+                className="inline-flex items-center gap-1 rounded-md bg-amber-700 px-2.5 py-1 text-xs font-semibold text-white hover:bg-amber-800 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span>下载本页打印文件</span>
+              </button>
+            </div>
+          )}
+
           {/* Reading Audio & Pinyin Toolbar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+          <div className="no-print flex flex-wrap items-center justify-between gap-3 pt-1">
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
@@ -586,7 +654,7 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
             />
           </div>
 
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="no-print mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="text-slate-500">
               {activeImageUrl
                 ? 'AI 绘本插图已持久保存，下次自动显示，打印阅读单时同步带入'
@@ -630,7 +698,7 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
           {activeIllustError && (
             <div
               role="alert"
-              className="mt-2.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700 flex items-center justify-between gap-2"
+              className="no-print mt-2.5 rounded-lg border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700 flex items-center justify-between gap-2"
             >
               <span>{activeIllustError}</span>
               <button
@@ -655,13 +723,13 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
             />
           )}
 
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+          <div className="no-print flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
             <span>点击故事中任意汉字可立即发声，不认识的生字已自动在下方配上形象画</span>
             <span>点击每句右侧小喇叭可单句慢读</span>
           </div>
 
           <div
-            className="space-y-3.5 rounded-xl bg-[#FFFDFA] border border-amber-100 px-4 sm:px-6 py-5"
+            className="avoid-break space-y-3.5 rounded-xl bg-[#FFFDFA] border border-amber-100 px-4 sm:px-6 py-5"
             data-testid="bedtime-story-body"
           >
             {activeStory.sentences.map((sentence, sIdx) => {
@@ -760,7 +828,7 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
                     onClick={() => handleSpeakSingleSentence(sIdx, sentence.text)}
                     aria-label={`慢读第 ${sIdx + 1} 句`}
                     title="单句慢读"
-                    className={`mt-2 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
+                    className={`no-print mt-2 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
                       isActive
                         ? 'border-amber-300 bg-amber-100 text-amber-800'
                         : 'border-slate-200 bg-white text-slate-500 hover:border-teal-300 hover:text-teal-700'
@@ -775,6 +843,7 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
 
           {/* If user tapped an already-recognized char in the story, show its quick pictograph card */}
           {activeInspectToken && !inspectedIsInUnknownList && (
+            <div className="no-print">
             <StoryCharFourDimCard
               char={activeInspectToken.char}
               pinyin={activeInspectToken.pinyin}
@@ -800,6 +869,7 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
                 })
               }
             />
+            </div>
           )}
 
           {/* All Unknown Story Characters with Auto-Illustrated Pictograph Cards */}
@@ -826,7 +896,7 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
                 </div>
 
                 {autoPictoProgress && (
-                  <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-1 text-[11px] font-semibold text-amber-900 tabular-nums">
+                  <span className="no-print inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-1 text-[11px] font-semibold text-amber-900 tabular-nums">
                     <Loader2 className="h-3 w-3 animate-spin text-amber-700" />
                     <span>
                       自动补绘 AI 形象画（{autoPictoProgress.done}/{autoPictoProgress.total}）
@@ -877,7 +947,7 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
 
           {/* PHASE 1: Offline Paper-Reading One-Click Settlement & Spaced-Repetition Next-Story Loop */}
           <section
-            className="rounded-2xl border-2 border-teal-200/90 bg-gradient-to-b from-teal-50/50 to-white p-4 sm:p-5 space-y-4"
+            className="no-print rounded-2xl border-2 border-teal-200/90 bg-gradient-to-b from-teal-50/50 to-white p-4 sm:p-5 space-y-4"
             data-testid="story-settlement-panel"
             aria-label="纸质版读完结算与下一篇记忆排期"
           >
@@ -1137,7 +1207,7 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
 
           {/* Bedtime Parent-Child Questions & 3-Step Star Checklist (placed directly below new characters) */}
           <div
-            className="pt-4 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 gap-5"
+            className="avoid-break pt-4 border-t border-slate-100 grid grid-cols-1 md:grid-cols-2 gap-5"
             data-testid="bedtime-chat-section"
           >
             <div className="space-y-2.5">
@@ -1192,25 +1262,36 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
             </div>
           </div>
 
+          {/* Interactive 8-Game Rule-Based Literacy Quiz Panel */}
+          <StoryInteractiveQuizPanel
+            story={activeStory}
+            learnChars={orderedUnknown.chars}
+            customImages={customImages}
+            readingRate={readingRate}
+            onOpenPrintStory={() => onOpenPrintStory(activeStory.id)}
+          />
+
           {/* Collapsible Story Character Recognition Breakdown (Known vs Unknown) */}
           {storyRecognition && (
-            <StoryRecognitionBreakdown
-              analysis={storyRecognition}
-              recognizedChars={recognizedChars}
-              selectedChar={activeInspectToken?.char}
-              defaultOpen={false}
-              onInspectChar={(char, pinyin, isTarget) => {
-                handleTapToken({
-                  char,
-                  pinyin,
-                  isTarget,
-                  isPunctuation: false,
-                });
-                const el = document.getElementById(`story-char-picto-${char}`);
-                if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              }}
-              onToggleRecognized={onToggleRecognized}
-            />
+            <div className="no-print">
+              <StoryRecognitionBreakdown
+                analysis={storyRecognition}
+                recognizedChars={recognizedChars}
+                selectedChar={activeInspectToken?.char}
+                defaultOpen={false}
+                onInspectChar={(char, pinyin, isTarget) => {
+                  handleTapToken({
+                    char,
+                    pinyin,
+                    isTarget,
+                    isPunctuation: false,
+                  });
+                  const el = document.getElementById(`story-char-picto-${char}`);
+                  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }}
+                onToggleRecognized={onToggleRecognized}
+              />
+            </div>
           )}
 
           {/* Story Radicals Quick-Learn Strip (Reading → Radical Bridge) */}
@@ -1234,7 +1315,7 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
                   return (
                     <div
                       key={radical.id}
-                      className="rounded-xl border border-slate-200 bg-[#FFFBF2]/70 px-3.5 py-3 flex flex-col justify-between gap-2.5"
+                      className="avoid-break rounded-xl border border-slate-200 bg-[#FFFBF2]/70 px-3.5 py-3 flex flex-col justify-between gap-2.5"
                     >
                       <div className="flex items-start gap-2.5">
                         <span className="font-kai text-2xl font-bold text-[#C62828] leading-none pt-0.5 shrink-0">
@@ -1274,7 +1355,7 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-amber-100/90">
+                      <div className="no-print flex items-center justify-between gap-2 pt-2 border-t border-amber-100/90">
                         <button
                           type="button"
                           onClick={() => onToggleMasteredRadical(radical.id)}
@@ -1302,9 +1383,10 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
           )}
         </div>
       </article>
+      </div>
 
       {/* RIGHT ZONE: Ebbinghaus Next-Story Generator & Saved Story Shelf */}
-      <aside className="space-y-5">
+      <aside className="no-print space-y-5">
         {/* AI Story Generator Control Deck */}
         <section
           className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4"
@@ -1460,7 +1542,9 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
 
           {/* Story Atmosphere Selector */}
           <div className="space-y-1.5">
-            <span className="block text-xs font-semibold text-slate-700">选择睡前故事氛围</span>
+            <span className="block text-xs font-semibold text-slate-700">
+              选择趣味冒险主题（50字以内）
+            </span>
             <div className="grid grid-cols-2 gap-2">
               {(Object.keys(STORY_THEME_META) as StoryTheme[]).map((themeKey) => {
                 const info = STORY_THEME_META[themeKey];

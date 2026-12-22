@@ -146,63 +146,8 @@ async function normalizeHeicOnServer(file: File): Promise<{
 }
 
 /**
- * Tier 2 & 3 fallback (strictly bounded by timeouts so browser never stalls):
- * modern libheif WASM (`heic-to`) -> legacy `heic2any`.
- */
-async function convertHeicInBrowser(file: File): Promise<Blob | null> {
-  try {
-    const { heicTo } = await withTimeout(import('heic-to'), 12_000);
-    if (typeof heicTo === 'function') {
-      const converted = await withTimeout(
-        heicTo({
-          blob: file,
-          type: 'image/jpeg',
-          quality: 0.86,
-        }),
-        25_000
-      );
-      if (converted instanceof Blob && converted.size > 100) {
-        return converted;
-      }
-    }
-  } catch {
-    // Fall through to Tier 3
-  }
-
-  try {
-    const mod = (await withTimeout(import('heic2any'), 8_000)) as {
-      default?: (options: {
-        blob: Blob;
-        toType?: string;
-        quality?: number;
-      }) => Promise<Blob | Blob[]>;
-    };
-    const heic2any = mod.default;
-    if (typeof heic2any === 'function') {
-      const converted = await withTimeout(
-        heic2any({
-          blob: file,
-          toType: 'image/jpeg',
-          quality: 0.86,
-        }),
-        15_000
-      );
-      const blob = Array.isArray(converted) ? converted[0] ?? null : converted;
-      if (blob instanceof Blob && blob.size > 100) {
-        return blob;
-      }
-    }
-  } catch {
-    // Fall through to raw bytes fallback
-  }
-
-  return null;
-}
-
-/**
  * Converts iPhone HEIC/HEIF photos into standard JPEG (native browser decode if supported ->
- * server modern libheif-js WASM -> timeout-bounded browser WASM fallback) and downscales
- * large camera photos to max 1600px JPEG.
+ * server modern libheif-js WASM + ImageMagick) and downscales large camera photos to max 1600px JPEG.
  */
 export async function preparePhotoForUpload(file: File): Promise<{
   mimeType: string;
@@ -210,8 +155,8 @@ export async function preparePhotoForUpload(file: File): Promise<{
   previewUrl: string;
   previewUnsupported?: boolean;
 }> {
-  let workingBlob: Blob = file;
-  let convertedFromHeic = false;
+  const workingBlob: Blob = file;
+  const convertedFromHeic = false;
 
   if (isHeicOrHeif(file)) {
     const nativeConverted = await tryNativeBrowserDecodeToJpeg(file);
@@ -228,12 +173,6 @@ export async function preparePhotoForUpload(file: File): Promise<{
         ...serverConverted,
         previewUnsupported: false,
       };
-    }
-
-    const browserConverted = await convertHeicInBrowser(file);
-    if (browserConverted) {
-      workingBlob = browserConverted;
-      convertedFromHeic = true;
     }
   }
 

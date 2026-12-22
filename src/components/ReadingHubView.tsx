@@ -130,7 +130,7 @@ export const ReadingHubView: React.FC<ReadingHubViewProps> = ({
   return (
     <div className="space-y-6">
       {/* Unified Reading Workspace Header with Clean 3-Mode Switcher */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-1">
+      <div className="no-print flex flex-col md:flex-row md:items-end justify-between gap-4 pb-1">
         <div className="space-y-1">
           <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-slate-900">
             {headerTitle}
@@ -186,7 +186,9 @@ export const ReadingHubView: React.FC<ReadingHubViewProps> = ({
       </div>
 
       {/* Embedded Lightweight Science & Patent Strip */}
-      <ModuleTheoryCard moduleKey="reading" onOpenPedagogyCenter={onOpenPedagogyCenter} />
+      <div className="no-print">
+        <ModuleTheoryCard moduleKey="reading" onOpenPedagogyCenter={onOpenPedagogyCenter} />
+      </div>
 
       {subTab === 'bedtime' && (
         <BedtimeReadingView

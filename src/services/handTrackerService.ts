@@ -1,4 +1,4 @@
-import { FilesetResolver, HandLandmarker } from '@mediapipe/tasks-vision';
+import type { HandLandmarker as HandLandmarkerType } from '@mediapipe/tasks-vision';
 import type { HandLandmarkPoint } from '../utils/handGestureEngine';
 
 export type CameraTrackerStatus =
@@ -28,11 +28,12 @@ const MEDIAPIPE_WASM_URL =
 const HAND_MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
 
-let cachedLandmarkerPromise: Promise<HandLandmarker> | null = null;
+let cachedLandmarkerPromise: Promise<HandLandmarkerType> | null = null;
 
-async function getOrCreateHandLandmarker(): Promise<HandLandmarker> {
+async function getOrCreateHandLandmarker(): Promise<HandLandmarkerType> {
   if (!cachedLandmarkerPromise) {
     cachedLandmarkerPromise = (async () => {
+      const { FilesetResolver, HandLandmarker } = await import('@mediapipe/tasks-vision');
       const vision = await FilesetResolver.forVisionTasks(MEDIAPIPE_WASM_URL);
       try {
         return await HandLandmarker.createFromOptions(vision, {
@@ -149,7 +150,7 @@ export async function startHandTrackingSession(options: {
     return null;
   }
 
-  let landmarker: HandLandmarker;
+  let landmarker: HandLandmarkerType;
   try {
     landmarker = await getOrCreateHandLandmarker();
   } catch {

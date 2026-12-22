@@ -50,7 +50,7 @@ export const StoryRecognitionLegendBar: React.FC<StoryRecognitionLegendBarProps>
         <button
           type="button"
           onClick={onToggleRecognitionMarks}
-          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          className="no-print inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
           {showRecognitionMarks ? (
             <>
