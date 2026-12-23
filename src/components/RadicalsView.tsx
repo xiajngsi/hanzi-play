@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Camera, ListChecks, Printer, Scissors, Search, Volume2, X } from 'lucide-react';
+import { BookOpen, Camera, FileArchive, ListChecks, Printer, Scissors, Search, Volume2, X } from 'lucide-react';
 import type {
   LearningProgress,
   RadicalCategory,
@@ -41,6 +41,7 @@ interface RadicalsViewProps {
   onPracticeChar: (char: string, radicalId: number) => void;
   onPrintSingleRadical: (radicalId: number) => void;
   onOpenPrintCheckIn: () => void;
+  onDownloadAllRadicals: () => void;
   onRegenerateImage: (radical: RadicalItem, slot: 'origin' | 'scene') => void;
   onResetImage: (radicalId: number, slot: 'origin' | 'scene') => void;
   onGenerateAiRadicalStory: (radical: RadicalItem) => void;
@@ -84,6 +85,7 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
   onPracticeChar,
   onPrintSingleRadical,
   onOpenPrintCheckIn,
+  onDownloadAllRadicals,
   onRegenerateImage,
   onResetImage,
   onGenerateAiRadicalStory,
@@ -202,26 +204,30 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
   return (
     <div className="space-y-5">
       {/* Compact Editorial Intro & Progress Strip */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-slate-900">
-            80个幼升小常用偏旁图解教程
-          </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            依据专利 CN101441821A《汉字结构快速识字法》编排 · 点击偏旁卡展开图2双色拆解、听故事、练笔顺或单页打印
-          </p>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col lg:flex-row lg:items-baseline lg:justify-between gap-2">
+          <div>
+            <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-slate-900">
+              80个幼升小常用偏旁图解教程
+            </h1>
+            <p className="mt-1 text-sm text-slate-600">
+              依据专利 CN101441821A《汉字结构快速识字法》编排 · 点击偏旁卡展开图2双色拆解、听故事、练笔顺或单页打印
+            </p>
+          </div>
+          <div className="flex items-center gap-2.5 text-sm text-slate-600 tabular-nums shrink-0">
+            <span>
+              已掌握偏旁 <strong className="text-teal-800">{masteredRadicals.size}</strong> / 80
+            </span>
+            <span aria-hidden="true" className="text-slate-300">
+              ·
+            </span>
+            <span>
+              当前筛选 <strong className="text-slate-900">{filtered.length}</strong> 个
+            </span>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600 tabular-nums shrink-0">
-          <span>
-            已掌握偏旁 <strong className="text-teal-800">{masteredRadicals.size}</strong> / 80
-          </span>
-          <span aria-hidden="true" className="text-slate-300">
-            ·
-          </span>
-          <span>
-            当前筛选 <strong className="text-slate-900">{filtered.length}</strong> 个
-          </span>
+        <div className="flex flex-wrap items-center gap-2.5">
           <button
             type="button"
             onClick={onOpenPhotoRecognize}
@@ -245,6 +251,15 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
           >
             <Printer className="h-3.5 w-3.5" />
             <span>偏旁打卡海报</span>
+          </button>
+          <button
+            type="button"
+            onClick={onDownloadAllRadicals}
+            data-testid="btn-download-all-radicals"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#157A6E] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0F5E55] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <FileArchive className="h-3.5 w-3.5" />
+            <span>下载全部偏旁打印资料</span>
           </button>
         </div>
       </div>
@@ -299,6 +314,7 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
           progress={progress}
           initialRadicalId={craftRadicalId}
           onSpeakText={onSpeakText}
+          onDownloadAllRadicals={onDownloadAllRadicals}
         />
       ) : (
         <>

@@ -18,13 +18,11 @@ import {
 } from './src/utils/imageNormalizeEngine.ts';
 import { inferImageMimeType, validateRecognizeRequestPayload } from './src/utils/photoRecognitionEngine.ts';
 import {
-  buildIllustrationFileUrl,
-  cacheKeyToSafeFilename,
   isSafeStoredFilename,
-  mimeTypeFromStoredFilename,
   sanitizeIllustrationCacheKey,
-  type StoredIllustrationManifest,
 } from './src/utils/illustrationCacheEngine.ts';
+import { IllustrationDatabase } from './src/server/illustrationDb.ts';
+import { RADICALS_80 } from './src/data/radicals80.ts';
 
 const execFileAsync = promisify(execFile);
 const serverRequire = createRequire(import.meta.url);
@@ -37,151 +35,38 @@ const HANZI_DATA_DIR = path.resolve(__dirname, 'node_modules/hanzi-writer-data')
 const hanziCache = new Map<string, Record<string, unknown> | null>();
 
 const ILLUSTRATION_CACHE_DIR = path.resolve(__dirname, 'data/illustrations');
-const ILLUSTRATION_MANIFEST_PATH = path.join(ILLUSTRATION_CACHE_DIR, 'manifest.json');
-let illustrationManifestCache: StoredIllustrationManifest | null = null;
+const ILLUSTRATION_DB_PATH = path.join(ILLUSTRATION_CACHE_DIR, 'illustrations.db');
+const illustrationDb = new IllustrationDatabase(ILLUSTRATION_DB_PATH, ILLUSTRATION_CACHE_DIR);
 const inFlightIllustrationJobs = new Map<string, Promise<string>>();
 
-function ensureIllustrationCacheDir(): void {
-  if (!fs.existsSync(ILLUSTRATION_CACHE_DIR)) {
-    fs.mkdirSync(ILLUSTRATION_CACHE_DIR, { recursive: true });
-  }
-}
-
-function readIllustrationManifestFromDisk(): StoredIllustrationManifest {
-  ensureIllustrationCacheDir();
-  const clean: StoredIllustrationManifest = {};
-  if (fs.existsSync(ILLUSTRATION_MANIFEST_PATH)) {
-    try {
-      const parsed = JSON.parse(fs.readFileSync(ILLUSTRATION_MANIFEST_PATH, 'utf-8')) as unknown;
-      if (parsed && typeof parsed === 'object') {
-        for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
-          const validKey = sanitizeIllustrationCacheKey(key);
-          if (!validKey || !value || typeof value !== 'object') continue;
-          const meta = value as { filename?: unknown; mimeType?: unknown; updatedAt?: unknown };
-          if (!isSafeStoredFilename(meta.filename)) continue;
-          const filePath = path.join(ILLUSTRATION_CACHE_DIR, meta.filename);
-          if (!fs.existsSync(filePath)) continue;
-          clean[validKey] = {
-            filename: meta.filename,
-            mimeType:
-              typeof meta.mimeType === 'string' && meta.mimeType
-                ? meta.mimeType
-                : mimeTypeFromStoredFilename(meta.filename),
-            updatedAt: typeof meta.updatedAt === 'number' ? meta.updatedAt : Date.now(),
-          };
-        }
-      }
-    } catch {
-      // Ignore corrupt manifest and rebuild cleanly
-    }
-  }
-  return clean;
-}
-
-function loadIllustrationManifest(): StoredIllustrationManifest {
-  illustrationManifestCache = readIllustrationManifestFromDisk();
-  return illustrationManifestCache;
-}
-
-function persistIllustrationManifest(
-  manifest: StoredIllustrationManifest,
-  deletedKey?: string
-): void {
-  ensureIllustrationCacheDir();
-  const merged: StoredIllustrationManifest = {
-    ...readIllustrationManifestFromDisk(),
-    ...manifest,
-  };
-  if (deletedKey) {
-    delete merged[deletedKey];
-  }
-  illustrationManifestCache = merged;
-  const tmpPath = `${ILLUSTRATION_MANIFEST_PATH}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(merged, null, 2), 'utf-8');
-  fs.renameSync(tmpPath, ILLUSTRATION_MANIFEST_PATH);
-}
-
 function getSavedIllustrationUrl(cacheKey: string): string | null {
-  const manifest = loadIllustrationManifest();
-  const entry = manifest[cacheKey];
-  if (!entry || !isSafeStoredFilename(entry.filename)) return null;
-  const fullPath = path.join(ILLUSTRATION_CACHE_DIR, entry.filename);
-  if (!fs.existsSync(fullPath)) {
-    delete manifest[cacheKey];
-    try {
-      persistIllustrationManifest(manifest, cacheKey);
-    } catch {
-      // ignore
-    }
-    return null;
-  }
-  return buildIllustrationFileUrl(entry.filename, entry.updatedAt);
+  return illustrationDb.getIllustrationUrl(cacheKey);
 }
 
 function getAllSavedIllustrationUrls(): Record<string, string> {
-  const manifest = loadIllustrationManifest();
-  const items: Record<string, string> = {};
-  for (const [key, entry] of Object.entries(manifest)) {
-    if (!isSafeStoredFilename(entry.filename)) continue;
-    const fullPath = path.join(ILLUSTRATION_CACHE_DIR, entry.filename);
-    if (fs.existsSync(fullPath)) {
-      items[key] = buildIllustrationFileUrl(entry.filename, entry.updatedAt);
-    }
-  }
-  return items;
+  return illustrationDb.getAllIllustrationUrls();
 }
 
-function saveIllustrationToDisk(cacheKey: string, base64Data: string, mimeType: string): string {
-  ensureIllustrationCacheDir();
-  const manifest = loadIllustrationManifest();
-  const filename = cacheKeyToSafeFilename(cacheKey, mimeType);
-  const fullPath = path.join(ILLUSTRATION_CACHE_DIR, filename);
-
-  // If previous file had a different extension, clean it up
-  const prev = manifest[cacheKey];
-  if (prev && prev.filename !== filename && isSafeStoredFilename(prev.filename)) {
-    const oldPath = path.join(ILLUSTRATION_CACHE_DIR, prev.filename);
-    try {
-      if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
-    } catch {
-      // ignore cleanup error
-    }
-  }
-
+function saveIllustrationToDb(
+  cacheKey: string,
+  base64Data: string,
+  mimeType: string,
+  prompt = '',
+  model = 'gemini-3.1-flash-lite-image'
+): string {
   const buffer = Buffer.from(base64Data, 'base64');
-  const tmpFile = `${fullPath}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmpFile, buffer);
-  fs.renameSync(tmpFile, fullPath);
-
-  const updatedAt = Date.now();
-  manifest[cacheKey] = {
-    filename,
-    mimeType: mimeType || mimeTypeFromStoredFilename(filename),
-    updatedAt,
-  };
-  persistIllustrationManifest(manifest);
-  return buildIllustrationFileUrl(filename, updatedAt);
+  const saved = illustrationDb.upsertIllustration({
+    cacheKey,
+    data: buffer,
+    mimeType: mimeType || 'image/png',
+    prompt,
+    model,
+  });
+  return saved.url;
 }
 
-function deleteSavedIllustrationFromDisk(cacheKey: string): void {
-  const manifest = loadIllustrationManifest();
-  const prev = manifest[cacheKey];
-  if (prev && isSafeStoredFilename(prev.filename)) {
-    const oldPath = path.join(ILLUSTRATION_CACHE_DIR, prev.filename);
-    try {
-      if (fs.existsSync(oldPath)) fs.unlinkSync(oldPath);
-    } catch {
-      // ignore
-    }
-  }
-  if (manifest[cacheKey]) {
-    delete manifest[cacheKey];
-    try {
-      persistIllustrationManifest(manifest, cacheKey);
-    } catch {
-      // ignore
-    }
-  }
+function deleteSavedIllustrationFromDb(cacheKey: string): void {
+  illustrationDb.deleteIllustration(cacheKey);
 }
 
 // Fallback glyph mappings for rare radical display forms whose Unicode codepoint differs from hanzi-writer-data
@@ -718,10 +603,21 @@ async function startServer() {
     res.json({ data: result });
   });
 
-  // Persistent server-side illustration cache endpoints (prevents loss across reloads/sessions)
+  // Persistent SQLite illustration database endpoints
   app.get('/api/illustrations/saved', (_req, res) => {
     res.setHeader('Cache-Control', 'no-store');
     res.json({ items: getAllSavedIllustrationUrls() });
+  });
+
+  app.get('/api/illustrations/radicals/status', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const coverage = illustrationDb.getRadicalIllustrationCoverage(RADICALS_80.map((r) => r.id));
+    res.json({
+      totalSlots: coverage.totalSlots,
+      generatedCount: coverage.generatedCount,
+      missingCount: coverage.missingCount,
+      totalStoredImages: illustrationDb.getTotalCount(),
+    });
   });
 
   app.get('/api/illustrations/file/:filename', (req, res) => {
@@ -730,14 +626,14 @@ async function startServer() {
       res.status(400).json({ error: '无效的插画文件名。' });
       return;
     }
-    const fullPath = path.join(ILLUSTRATION_CACHE_DIR, filename);
-    if (!fs.existsSync(fullPath)) {
+    const stored = illustrationDb.getIllustrationByFilename(filename);
+    if (!stored) {
       res.status(404).json({ error: '插画文件不存在。' });
       return;
     }
-    res.setHeader('Content-Type', mimeTypeFromStoredFilename(filename));
+    res.setHeader('Content-Type', stored.mimeType);
     res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
-    res.sendFile(fullPath);
+    res.send(stored.data);
   });
 
   app.post('/api/illustrations/delete', (req, res) => {
@@ -747,7 +643,7 @@ async function startServer() {
       res.status(400).json({ error: '无效的插画缓存键。' });
       return;
     }
-    deleteSavedIllustrationFromDisk(cacheKey);
+    deleteSavedIllustrationFromDb(cacheKey);
     res.json({ ok: true });
   });
 
@@ -811,35 +707,26 @@ async function startServer() {
         : `Warm Chinese preschool picture-book illustration showing a cheerful daily life scene connected to Chinese radical "${radical}" (${name}, ${meaningTag}). Story context: ${story}. ${customPrompt ? `Extra style note: ${customPrompt}.` : ''} Bright sky or cozy indoor scene, cute child-friendly flat vector art style with gentle shading, clear contours suitable for A4 color printing, NO text, NO Chinese characters, NO letters, NO watermarks.`;
 
     const runGenerate = async (): Promise<string> => {
-      const response = await ai.models.generateContent({
+      const interaction = await ai.interactions.create({
         model: 'gemini-3.1-flash-lite-image',
-        contents: {
-          parts: [{ text: prompt }],
+        input: prompt,
+        response_format: {
+          type: 'image',
+          aspect_ratio: '3:4',
         },
-        config: {
-          imageConfig: {
-            aspectRatio: '3:4',
-          },
-        },
+        store: false,
       });
 
-      let rawBase64: string | null = null;
-      let mime = 'image/png';
-      for (const part of response.candidates?.[0]?.content?.parts ?? []) {
-        if (part.thought) continue;
-        if (part.inlineData?.data) {
-          mime = part.inlineData.mimeType ?? 'image/png';
-          rawBase64 = part.inlineData.data;
-          break;
-        }
-      }
+      const img = interaction.output_image;
+      const rawBase64 = img?.data ?? null;
+      const mime = img?.mime_type || 'image/png';
 
       if (!rawBase64) {
         throw new Error('NO_IMAGE_DATA');
       }
 
       if (cacheKey) {
-        return saveIllustrationToDisk(cacheKey, rawBase64, mime);
+        return saveIllustrationToDb(cacheKey, rawBase64, mime, prompt, 'gemini-3.1-flash-lite-image');
       }
       return `data:${mime};base64,${rawBase64}`;
     };
@@ -1159,7 +1046,7 @@ async function startServer() {
       }
 
       const imageUrl = cacheKey
-        ? saveIllustrationToDisk(cacheKey, rawBase64, mime)
+        ? saveIllustrationToDb(cacheKey, rawBase64, mime, fullPrompt, 'gemini-3.1-flash-lite-image')
         : `data:${mime};base64,${rawBase64}`;
 
       res.json({ imageUrl, cached: false });

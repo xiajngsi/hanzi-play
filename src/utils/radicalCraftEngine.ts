@@ -202,7 +202,7 @@ export const RADICAL_CRAFT_META: Record<RadicalCraftType, CraftTypeMeta> = {
         dimensionSpec: '长条 184×52mm · 每格 26mm（每拉 1 格严格只显 1 变装+1 字）',
         defaultMaterial: 'cardstock-180',
         recommendedMaterials: ['cardstock-180', 'plain-80', 'cardstock-250'],
-        cutTip: '沿实线剪成长条（1 张 A4 含 2 条），从底卡背面穿入切缝即可顺滑变脸拉动',
+        cutTip: '沿虚线剪成长条（每页 A4 仅印 1 份完整长条），从底卡背面穿入切缝即可顺滑变脸拉动',
       },
     ],
   },

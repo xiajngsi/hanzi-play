@@ -26,7 +26,6 @@ import {
 import { playCraftToySound } from '../utils/craftSoundFx';
 import {
   CraftMascotSvg,
-  PullCardCartoonTopperSvg,
   SwappingCostumeHeadGroup,
   SwappingCostumeHeadSvg,
 } from './CraftCartoonArt';
@@ -55,23 +54,23 @@ export const EpsonPageMaterialBanner: React.FC<{
 }) => {
   return (
     <div
-      className={`rounded-lg border-2 ${material.borderClass} ${material.bgClass} px-3 py-1.5 flex items-center justify-between gap-2 shrink-0`}
+      className={`rounded-lg border ${material.borderClass} ${material.bgClass} px-3.5 py-2 flex items-center justify-between gap-3 shrink-0`}
       data-testid="epson-page-material-banner"
     >
       <div className="min-w-0 space-y-0.5">
-        <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+        <div className="flex items-center gap-2 flex-wrap text-[11px]">
           <span
-            className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-extrabold text-white shrink-0"
+            className="inline-flex items-center rounded px-1.5 py-0.5 text-[10px] font-bold text-white shrink-0"
             style={{ backgroundColor: material.accentHex }}
           >
-            Epson L4266：{material.shortName}
+            Epson L4266 · {material.shortName}
           </span>
-          <span className="inline-flex items-center rounded bg-slate-900 px-1.5 py-0.5 text-[10px] font-bold text-white shrink-0">
+          <span className="inline-flex items-center rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[10px] font-bold text-slate-800 shrink-0">
             {componentCode} · {componentName}
           </span>
           <span className={`font-bold ${material.textClass} truncate`}>{pageTitle}</span>
           {batchLabel && (
-            <span className="text-[10px] text-slate-600 font-medium">({batchLabel})</span>
+            <span className="text-[10px] text-slate-500 font-medium">({batchLabel})</span>
           )}
         </div>
         <div className="text-[9.5px] text-slate-600 font-medium">
@@ -90,7 +89,7 @@ export const EpsonPageMaterialBanner: React.FC<{
 };
 
 /**
- * Shared cartoon mascot speech strip linking the toy character to the Chinese radical's meaning
+ * Refined unboxed story caption strip linking the toy character to the Chinese radical's meaning
  */
 const MascotStoryRibbon: React.FC<{
   mascotName: string;
@@ -100,27 +99,22 @@ const MascotStoryRibbon: React.FC<{
   ribbonFill: string;
   stageBg: string;
   cardStroke: string;
-}> = ({ mascotName, mascotLine, costumeLabel, costumeAccent, ribbonFill, stageBg, cardStroke }) => (
+}> = ({ mascotName, mascotLine, costumeLabel, cardStroke }) => (
   <div
-    className="flex flex-wrap items-center gap-2 rounded-xl border px-3 py-1.5 text-xs"
-    style={{ backgroundColor: stageBg, borderColor: `${cardStroke}40` }}
+    className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-xl border border-slate-200/80 bg-[#FAF9F6] px-3.5 py-2 text-xs text-slate-700"
     data-testid="craft-costume-story-ribbon"
   >
-    <span
-      className="rounded-md px-2 py-0.5 text-[11px] font-extrabold text-white shrink-0"
-      style={{ backgroundColor: ribbonFill }}
-    >
+    <span className="font-semibold" style={{ color: cardStroke }}>
       {mascotName}
     </span>
     {costumeLabel && (
-      <span
-        className="rounded-md px-2 py-0.5 text-[11px] font-extrabold text-white shrink-0"
-        style={{ backgroundColor: costumeAccent ?? ribbonFill }}
-      >
-        变装：{costumeLabel}
-      </span>
+      <>
+        <span className="text-slate-300" aria-hidden="true">·</span>
+        <span className="font-medium text-slate-600">{costumeLabel}</span>
+      </>
     )}
-    <span className="font-medium text-slate-800 leading-snug">{mascotLine}</span>
+    <span className="text-slate-300" aria-hidden="true">·</span>
+    <span className="text-slate-600 leading-snug">{mascotLine}</span>
   </div>
 );
 
@@ -178,8 +172,44 @@ const PreviewViewModeBar: React.FC<{
   </div>
 );
 
+/**
+ * Exact 50mm millimeter verification ruler printed on A4 sheets so parents can check 100% actual size.
+ */
+const MillimeterCalibrationRuler: React.FC = () => (
+  <div className="flex items-center gap-3 text-[9.5px] text-slate-600">
+    <span className="font-semibold text-slate-700 shrink-0">1:1 实寸校验尺（实测应为 50mm）：</span>
+    <svg viewBox="0 0 54 11" style={{ width: '54mm', height: '11mm' }} aria-label="50毫米实寸校验尺">
+      <line x1="2" y1="6" x2="52" y2="6" stroke="#334155" strokeWidth="0.4" />
+      {[0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50].map((mm) => (
+        <g key={mm}>
+          <line
+            x1={2 + mm}
+            y1={mm % 10 === 0 ? 1.5 : 3.5}
+            x2={2 + mm}
+            y2="6"
+            stroke="#334155"
+            strokeWidth={mm % 10 === 0 ? '0.45' : '0.3'}
+          />
+          {mm % 10 === 0 && (
+            <text
+              x={2 + mm}
+              y="10"
+              textAnchor="middle"
+              fontSize="2.8"
+              fontWeight="600"
+              fill="#475569"
+            >
+              {mm}
+            </text>
+          )}
+        </g>
+      ))}
+    </svg>
+  </div>
+);
+
 /* ============================================================================
- * 1) 偏旁识字抽拉卡 — REAL CUTOUT HOLE CARD + REAL DRAGGABLE LONG STRIP
+ * 1) 偏旁识字抽拉卡 — REFINED MONTESSORI PAPER-CRAFT CUTOUT CARD + DRAGGABLE STRIP
  * ============================================================================ */
 
 export const PullStripInteractivePreview: React.FC<{
@@ -210,27 +240,27 @@ export const PullStripInteractivePreview: React.FC<{
   );
   const activeCostume = costumes[safeIdx];
 
-  // Exact SVG geometry (viewBox 600 x 308):
-  // Card occupies x=154..446 (w=292), y=24..284 (h=260).
-  // Unified tall cutout hole shows BOTH the swapping costumed cartoon head (top) AND pinyin+partner glyph (bottom)!
+  // Refined SVG geometry (viewBox 600 x 304):
+  // Card occupies x=144..456 (w=312), y=20..284 (h=264).
+  // Unified recessed cutout window shows the swapping character head (top) + pinyin & Kai partner glyph (bottom).
   const hole =
     layout === 'enclosure'
-      ? { x: 263, y: 102, w: 74, h: 138 }
+      ? { x: 264, y: 98, w: 72, h: 132 }
       : layout === 'top-bottom'
-        ? { x: 263, y: 108, w: 74, h: 134 }
-        : { x: 304, y: 84, w: 74, h: 148 };
+        ? { x: 264, y: 106, w: 72, h: 126 }
+        : { x: 306, y: 84, w: 74, h: 140 };
 
   const holeCenterX = hole.x + hole.w / 2;
   const stripY = hole.y - 2;
   const stripH = hole.h + 4;
-  // Strictly CELL_W (84) > hole.w (74) so ONLY ONE costumed character + partner glyph ever appears in the window!
-  const CELL_W = 84;
-  const HANDLE_W = 60;
+  // Strictly CELL_W (86) > hole.w (74) so ONLY ONE character + glyph ever appears inside the cutout window
+  const CELL_W = 86;
+  const HANDLE_W = 54;
   const stripTotalW = HANDLE_W + count * CELL_W + HANDLE_W;
 
   const baseTranslateX = holeCenterX - (HANDLE_W + safeIdx * CELL_W + CELL_W / 2);
-  const minTranslateX = holeCenterX - (HANDLE_W + (count - 1) * CELL_W + CELL_W / 2) - 24;
-  const maxTranslateX = holeCenterX - (HANDLE_W + CELL_W / 2) + 24;
+  const minTranslateX = holeCenterX - (HANDLE_W + (count - 1) * CELL_W + CELL_W / 2) - 22;
+  const maxTranslateX = holeCenterX - (HANDLE_W + CELL_W / 2) + 22;
   const rawTranslateX = baseTranslateX + dragDeltaPx;
   const clampedTranslateX = Math.max(minTranslateX, Math.min(maxTranslateX, rawTranslateX));
 
@@ -277,24 +307,25 @@ export const PullStripInteractivePreview: React.FC<{
     }
   };
 
-  const maskId = `pull-card-hole-mask-${radical.id}-${themeId}`;
+  const uid = `${radical.id}-${themeId}`;
+  const maskId = `pull-card-hole-mask-${uid}`;
+  const shadowId = `pull-card-paper-shadow-${uid}`;
+  const leftFadeId = `pull-strip-fade-left-${uid}`;
+  const rightFadeId = `pull-strip-fade-right-${uid}`;
 
   if (!active || !activeCostume) return null;
 
-  const trainCellColors = ['#FEF3C7', '#E0F2FE', '#DCFCE7', '#FCE7F3', '#EDE9FE', '#FFEDD5'];
+  const cleanMeaning = radical.meaningTag.replace(/^和|^与/, '').replace(/有关$/, '');
 
   return (
     <div className="space-y-3" data-testid="craft-pull-strip-preview">
-      <div
-        className="rounded-2xl border-2 bg-white p-4 space-y-3"
-        style={{ borderColor: `${p.cardStroke}55` }}
-      >
+      <div className="rounded-2xl border border-slate-200/90 bg-white p-4 space-y-3">
         <PreviewViewModeBar
           viewMode={viewMode}
           onChange={setViewMode}
           partALabel={compA.name}
           partBLabel={compB.name}
-          interactionHint="左右拉动长条：窗口里角色瞬间变装 + 拼出新字！"
+          interactionHint="左右拖动纸条，观察洞口里角色换装并拼出新字"
         />
 
         <MascotStoryRibbon
@@ -309,74 +340,59 @@ export const PullStripInteractivePreview: React.FC<{
 
         {viewMode === 'assembled' ? (
           <>
-            {/* REAL 2-LAYER FACE-SWAP + GLYPH CARTOON SVG */}
-            <div
-              className="w-full overflow-hidden rounded-2xl border p-2"
-              style={{ backgroundColor: p.stageBg, borderColor: `${p.cardStroke}30` }}
-            >
+            {/* REFINED 2-LAYER PAPER-CRAFT CUTOUT CARD + SOFTLY VEILED SLIDING STRIP */}
+            <div className="w-full overflow-hidden rounded-2xl border border-slate-200/80 bg-[#F8F7F4] p-2">
               <svg
                 ref={svgRef}
-                viewBox="0 0 600 308"
+                viewBox="0 0 600 304"
                 className="w-full h-auto block select-none"
                 style={{ touchAction: 'none' }}
                 aria-label="偏旁卡通变脸抽拉卡可拖动互动预览"
               >
                 <defs>
-                  {/* REAL CUTOUT HOLE MASK: white = solid opaque card, black = transparent window! */}
+                  {/* REAL CUTOUT HOLE MASK: white = solid opaque cardstock, black = real die-cut window */}
                   <mask id={maskId}>
-                    <rect x="0" y="0" width="600" height="308" fill="white" />
+                    <rect x="0" y="0" width="600" height="304" fill="white" />
                     <rect
                       x={hole.x}
                       y={hole.y}
                       width={hole.w}
                       height={hole.h}
-                      rx="12"
+                      rx="11"
                       fill="black"
                     />
                   </mask>
+                  {/* Subtle tactile paper elevation shadow */}
+                  <filter id={shadowId} x="-8%" y="-8%" width="116%" height="120%">
+                    <feDropShadow dx="0" dy="5" stdDeviation="6" floodColor="#0F172A" floodOpacity="0.09" />
+                  </filter>
+                  {/* Soft edge vignette fades so off-window cells quietly recede instead of competing */}
+                  <linearGradient id={leftFadeId} x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stopColor="#F8F7F4" stopOpacity="1" />
+                    <stop offset="22%" stopColor="#F8F7F4" stopOpacity="0.96" />
+                    <stop offset="65%" stopColor="#F8F7F4" stopOpacity="0.58" />
+                    <stop offset="100%" stopColor="#F8F7F4" stopOpacity="0.18" />
+                  </linearGradient>
+                  <linearGradient id={rightFadeId} x1="0" y1="0" x2="1" y2="0">
+                    <stop offset="0%" stopColor="#F8F7F4" stopOpacity="0.18" />
+                    <stop offset="35%" stopColor="#F8F7F4" stopOpacity="0.58" />
+                    <stop offset="78%" stopColor="#F8F7F4" stopOpacity="0.96" />
+                    <stop offset="100%" stopColor="#F8F7F4" stopOpacity="1" />
+                  </linearGradient>
                 </defs>
 
-                {/* Playful stage backdrop motifs */}
-                {themeId === 'beatbox' ? (
-                  <g opacity="0.22">
-                    {[20, 44, 68, 92, 496, 520, 544, 568].map((bx, i) => (
-                      <rect
-                        key={bx}
-                        x={bx}
-                        y={246 - ((i % 3) + 1) * 20}
-                        width="12"
-                        height={((i % 3) + 1) * 20 + 24}
-                        rx="6"
-                        fill={i % 2 === 0 ? '#7C3AED' : '#EC4899'}
-                      />
-                    ))}
-                  </g>
-                ) : themeId === 'magic-train' ? (
-                  <g opacity="0.35">
-                    <line x1="16" y1="288" x2="584" y2="288" stroke="#9A3412" strokeWidth="4" strokeLinecap="round" />
-                    {Array.from({ length: 16 }).map((_, i) => (
-                      <line
-                        key={i}
-                        x1={28 + i * 36}
-                        y1="284"
-                        x2={28 + i * 36}
-                        y2="294"
-                        stroke="#9A3412"
-                        strokeWidth="3"
-                        strokeLinecap="round"
-                      />
-                    ))}
-                  </g>
-                ) : (
-                  <g opacity="0.35">
-                    <circle cx="48" cy="48" r="14" fill={p.stripAccent} />
-                    <circle cx="72" cy="34" r="7" fill={p.sparkleHex} />
-                    <circle cx="554" cy="52" r="12" fill={p.stripAccent} />
-                    <circle cx="528" cy="36" r="6" fill={p.sparkleHex} />
-                  </g>
-                )}
+                {/* Subtle horizontal sliding track guide behind strip */}
+                <rect
+                  x="16"
+                  y={stripY + 6}
+                  width="568"
+                  height={stripH - 12}
+                  rx="10"
+                  fill="#EFECE6"
+                  opacity="0.6"
+                />
 
-                {/* LAYER 1 (BEHIND CARD): REAL DRAGGABLE FACE-SWAP + COMPONENT STRIP */}
+                {/* LAYER 1 (BEHIND CARD): REFINED DRAGGABLE IVORY PAPER STRIP */}
                 <g
                   transform={`translate(${clampedTranslateX}, ${stripY})`}
                   onPointerDown={handlePointerDown}
@@ -389,88 +405,70 @@ export const PullStripInteractivePreview: React.FC<{
                     transition: isDragging ? 'none' : 'transform 260ms cubic-bezier(0.22, 1, 0.36, 1)',
                   }}
                 >
-                  {/* Full physical paper strip body */}
+                  {/* Crisp ivory strip body */}
                   <rect
                     x="0"
                     y="0"
                     width={stripTotalW}
                     height={stripH}
-                    rx="14"
+                    rx="11"
                     fill="#FFFFFF"
-                    stroke={p.cardStroke}
-                    strokeWidth="3"
+                    stroke="#CBD5E1"
+                    strokeWidth="1.4"
                   />
 
-                  {/* Left cartoon grab handle */}
+                  {/* Left minimal pull tab */}
                   <rect
                     x="2"
                     y="2"
-                    width={HANDLE_W - 2}
+                    width={HANDLE_W - 4}
                     height={stripH - 4}
-                    rx="12"
+                    rx="9"
                     fill={p.handleFill}
+                    opacity="0.92"
                   />
                   <text
                     x={HANDLE_W / 2}
                     y={stripH / 2 + 4}
                     textAnchor="middle"
-                    fontSize="12"
-                    fontWeight="800"
+                    fontSize="10.5"
+                    fontWeight="600"
                     fill={p.handleText}
                   >
                     {theme.pullStrip.leftHandle}
                   </text>
 
-                  {/* 6 consecutive FACE-SWAP + PARTNER GLYPH cells */}
+                  {/* 6 clean cells: circular pastel medallion + mascot head + pinyin + Kai glyph (ZERO noisy pills!) */}
                   {stripItems.map((entry, idx) => {
                     const cellX = HANDLE_W + idx * CELL_W;
                     const cellCenter = cellX + CELL_W / 2;
                     const cellCostume = costumes[idx];
-                    const glyphBaseline = stripH - 18;
-                    const pinyinY = stripH - 61;
+                    const pinyinY = stripH - 55;
+                    const glyphBaseline = stripH - 14;
                     return (
                       <g key={`${entry.char}-${idx}`}>
-                        {themeId === 'magic-train' && (
-                          <>
-                            <rect
-                              x={cellX + 3}
-                              y="4"
-                              width={CELL_W - 6}
-                              height={stripH - 12}
-                              rx="9"
-                              fill={trainCellColors[idx % trainCellColors.length]}
-                              stroke={p.cardStroke}
-                              strokeWidth="1.5"
-                            />
-                            <circle cx={cellX + 20} cy={stripH - 4} r="5" fill="#334155" />
-                            <circle cx={cellX + CELL_W - 20} cy={stripH - 4} r="5" fill="#334155" />
-                          </>
-                        )}
-                        {themeId !== 'magic-train' && (
-                          <rect
-                            x={cellX + 4}
-                            y="4"
-                            width={CELL_W - 8}
-                            height="64"
-                            rx="9"
-                            fill={cellCostume.bgHex}
-                            opacity="0.72"
-                          />
-                        )}
                         {idx > 0 && (
                           <line
                             x1={cellX}
-                            y1="8"
+                            y1="10"
                             x2={cellX}
-                            y2={stripH - 8}
-                            stroke="#CBD5E1"
-                            strokeWidth="1.5"
-                            strokeDasharray="4 4"
+                            y2={stripH - 10}
+                            stroke="#E2E8F0"
+                            strokeWidth="1"
                           />
                         )}
 
-                        {/* TOP HALF OF CELL: SWAPPING CARTOON CHARACTER HEAD IN MEANING-LINKED COSTUME */}
-                        <g transform={`translate(${cellCenter - 30}, 3) scale(0.60)`}>
+                        {/* Soft circular backdrop medallion behind costumed head */}
+                        <circle
+                          cx={cellCenter}
+                          cy="36"
+                          r="24"
+                          fill={cellCostume.bgHex}
+                          opacity="0.62"
+                        />
+
+                        {/* Swapping cartoon character head */}
+                        <g transform={`translate(${cellCenter - 27}, 9) scale(0.54)`}>
                           <SwappingCostumeHeadGroup
                             themeId={themeId}
                             mascotKind={theme.mascotKind}
@@ -478,34 +476,24 @@ export const PullStripInteractivePreview: React.FC<{
                           />
                         </g>
 
-                        {/* Tiny costume label ribbon between head & glyph */}
-                        <rect
-                          x={cellCenter - 32}
-                          y={61}
-                          width="64"
-                          height="14"
-                          rx="7"
-                          fill={cellCostume.accentHex}
+                        {/* Clean hairline separator between illustration and character */}
+                        <line
+                          x1={cellCenter - 18}
+                          y1="68"
+                          x2={cellCenter + 18}
+                          y2="68"
+                          stroke="#E2E8F0"
+                          strokeWidth="1"
                         />
-                        <text
-                          x={cellCenter}
-                          y={71}
-                          textAnchor="middle"
-                          fontSize="8.8"
-                          fontWeight="800"
-                          fill="#FFFFFF"
-                        >
-                          {cellCostume.label}
-                        </text>
 
-                        {/* BOTTOM HALF OF CELL: PINYIN + KAI PARTNER GLYPH */}
+                        {/* Crisp pinyin & generous Kai partner glyph */}
                         <text
                           x={cellCenter}
                           y={pinyinY}
                           textAnchor="middle"
-                          fontSize="13"
-                          fontWeight="800"
-                          fill="#C2410C"
+                          fontSize="12.5"
+                          fontWeight="700"
+                          fill="#B45309"
                         >
                           {entry.pinyin}
                         </text>
@@ -513,7 +501,7 @@ export const PullStripInteractivePreview: React.FC<{
                           x={cellCenter}
                           y={glyphBaseline}
                           textAnchor="middle"
-                          fontSize="42"
+                          fontSize="43"
                           fontWeight="700"
                           className="font-kai"
                           fill="#0F172A"
@@ -524,192 +512,204 @@ export const PullStripInteractivePreview: React.FC<{
                     );
                   })}
 
-                  {/* Right cartoon grab handle */}
+                  {/* Right minimal pull tab */}
                   <rect
-                    x={HANDLE_W + count * CELL_W}
+                    x={HANDLE_W + count * CELL_W + 2}
                     y="2"
-                    width={HANDLE_W - 2}
+                    width={HANDLE_W - 4}
                     height={stripH - 4}
-                    rx="12"
+                    rx="9"
                     fill={p.handleFill}
+                    opacity="0.92"
                   />
                   <text
                     x={HANDLE_W + count * CELL_W + HANDLE_W / 2}
                     y={stripH / 2 + 4}
                     textAnchor="middle"
-                    fontSize="12"
-                    fontWeight="800"
+                    fontSize="10.5"
+                    fontWeight="600"
                     fill={p.handleText}
                   >
                     {theme.pullStrip.rightHandle}
                   </text>
                 </g>
 
-                {/* LAYER 2 (FRONT): OPAQUE CARTOON RADICAL CARD WITH REAL TRANSPARENT FACE-SWAP WINDOW */}
+                {/* Soft translucent side veils so exposed off-window cells feel calm & subordinate */}
+                <rect
+                  x="0"
+                  y={stripY - 2}
+                  width="144"
+                  height={stripH + 4}
+                  fill={`url(#${leftFadeId})`}
+                  style={{ pointerEvents: 'none' }}
+                />
+                <rect
+                  x="456"
+                  y={stripY - 2}
+                  width="144"
+                  height={stripH + 4}
+                  fill={`url(#${rightFadeId})`}
+                  style={{ pointerEvents: 'none' }}
+                />
+
+                {/* LAYER 2 (FRONT): REFINED MATTE CARDSTOCK BASE CARD WITH REAL DIE-CUT WINDOW */}
                 <g mask={`url(#${maskId})`} style={{ pointerEvents: 'none' }}>
-                  {/* Cartoon silhouette topper shifted to card center (x=300) */}
-                  <g transform="translate(12, 0)">
-                    <PullCardCartoonTopperSvg
-                      themeId={themeId}
-                      mascotKind={theme.mascotKind}
-                      strokeColor={p.cardStroke}
-                      fillColor={p.cardFill}
-                      sparkleHex={p.sparkleHex}
-                    />
-                  </g>
-
-                  {/* Soft drop shadow */}
+                  {/* Tactile cardstock slab with soft elevation shadow */}
                   <rect
-                    x="158"
-                    y="28"
-                    width="292"
-                    height="256"
-                    rx="32"
-                    fill="rgba(15, 23, 42, 0.12)"
-                  />
-
-                  {/* Main chunky-outlined cartoon base card */}
-                  <rect
-                    x="154"
-                    y="24"
-                    width="292"
-                    height="256"
-                    rx="32"
+                    x="144"
+                    y="20"
+                    width="312"
+                    height="264"
+                    rx="22"
                     fill={p.cardFill}
                     stroke={p.cardStroke}
-                    strokeWidth="4.5"
+                    strokeWidth="1.6"
+                    strokeOpacity="0.45"
+                    filter={`url(#${shadowId})`}
                   />
-                  {/* Inner storybook stitched trim */}
+
+                  {/* Delicate inner editorial hairline border */}
                   <rect
-                    x="162"
-                    y="32"
-                    width="276"
-                    height="240"
-                    rx="25"
+                    x="153"
+                    y="29"
+                    width="294"
+                    height="246"
+                    rx="15"
                     fill="none"
-                    stroke="#FFFFFF"
-                    strokeWidth="2.5"
-                    strokeDasharray="6 5"
-                    opacity="0.75"
+                    stroke={p.cardStroke}
+                    strokeWidth="0.9"
+                    strokeOpacity="0.2"
                   />
 
-                  {/* Top Radical & Theme Title Pill */}
-                  <rect x="184" y="37" width="232" height="26" rx="13" fill={p.ribbonFill} />
+                  {/* Clean Editorial Header Bar (unboxed typography — zero loud pills!) */}
                   <text
-                    x="300"
-                    y="54.5"
-                    textAnchor="middle"
-                    fontSize="13.5"
-                    fontWeight="800"
-                    fill={p.ribbonText}
+                    x="170"
+                    y="52"
+                    fontSize="14"
+                    fontWeight="700"
+                    fill={p.cardStroke}
                   >
-                    【{radical.name}】· {theme.mascotName}变脸窗
+                    {radical.name}
                   </text>
+                  <text
+                    x="220"
+                    y="52"
+                    fontSize="11.5"
+                    fontWeight="500"
+                    fill="#64748B"
+                  >
+                    · 与{cleanMeaning}有关
+                  </text>
+                  <text
+                    x="430"
+                    y="52"
+                    textAnchor="end"
+                    fontSize="10.5"
+                    fontWeight="600"
+                    fill="#64748B"
+                  >
+                    {theme.mascotName}
+                  </text>
+                  <line
+                    x1="168"
+                    y1="62"
+                    x2="432"
+                    y2="62"
+                    stroke={p.cardStroke}
+                    strokeOpacity="0.14"
+                    strokeWidth="1"
+                  />
 
-                  {/* Fixed Radical Position matching character structure */}
+                  {/* Fixed Radical Position matching Hanzi structure */}
                   {layout === 'enclosure' ? (
-                    <text
-                      x="300"
-                      y="224"
-                      textAnchor="middle"
-                      fontSize="158"
-                      className="font-kai"
-                      fill="#0F172A"
-                    >
-                      {radical.symbol}
-                    </text>
+                    <g transform="translate(300, 208) scale(1.14, 0.98) translate(-300, -208)">
+                      <text
+                        x="300"
+                        y="208"
+                        textAnchor="middle"
+                        fontSize="158"
+                        className="font-kai"
+                        fill="#1E293B"
+                      >
+                        {radical.symbol}
+                      </text>
+                    </g>
                   ) : layout === 'top-bottom' ? (
                     <text
                       x="300"
-                      y="102"
+                      y="98"
                       textAnchor="middle"
                       fontSize="44"
                       fontWeight="700"
                       className="font-kai"
-                      fill="#C62828"
+                      fill="#B91C1C"
                     >
                       {radical.symbol}
                     </text>
                   ) : (
-                    <>
-                      <text
-                        x="234"
-                        y="196"
-                        textAnchor="middle"
-                        fontSize="94"
-                        fontWeight="700"
-                        className="font-kai"
-                        fill="#C62828"
-                      >
-                        {radical.symbol}
-                      </text>
-                      <text
-                        x="234"
-                        y="112"
-                        textAnchor="middle"
-                        fontSize="11"
-                        fontWeight="800"
-                        fill="#475569"
-                      >
-                        {radical.meaningTag}
-                      </text>
-                    </>
+                    <text
+                      x="228"
+                      y="186"
+                      textAnchor="middle"
+                      fontSize="98"
+                      fontWeight="700"
+                      className="font-kai"
+                      fill="#B91C1C"
+                    >
+                      {radical.symbol}
+                    </text>
                   )}
 
-                  {/* Bottom Live Equation + Costume Result Ribbon */}
+                  {/* Refined Bottom Formula Bar (clean ivory pill-free strip) */}
                   <rect
-                    x="184"
-                    y="243"
-                    width="232"
-                    height="26"
-                    rx="13"
+                    x="168"
+                    y="238"
+                    width="264"
+                    height="28"
+                    rx="8"
                     fill="#FFFFFF"
+                    fillOpacity="0.92"
                     stroke={p.cardStroke}
-                    strokeWidth="2"
+                    strokeOpacity="0.2"
+                    strokeWidth="1"
                   />
                   <text
                     x="300"
-                    y="260"
+                    y="256"
                     textAnchor="middle"
-                    fontSize="12.5"
-                    fontWeight="800"
-                    fill="#0F172A"
+                    fontSize="12"
+                    fontWeight="600"
+                    fill="#334155"
                   >
-                    {radical.symbol} + {active.partner} = {active.char}（{active.words[0]}）· {activeCostume.label}
+                    <tspan fill="#B91C1C" fontWeight="700">{radical.symbol}</tspan>
+                    <tspan fill="#94A3B8"> + </tspan>
+                    <tspan fill="#0F172A" fontWeight="700">{active.partner}</tspan>
+                    <tspan fill="#94A3B8"> = </tspan>
+                    <tspan fill="#0F172A" fontWeight="800" fontSize="13.5">{active.char}</tspan>
+                    <tspan fill="#64748B"> · {active.words[0]} · {activeCostume.label}</tspan>
                   </text>
                 </g>
 
-                {/* CUTOUT WINDOW FRAME OVERLAY */}
+                {/* REFINED RECESSED DIE-CUT PAPER WINDOW FRAME (NO loud orange dashes or protruding red lines!) */}
                 <rect
                   x={hole.x}
                   y={hole.y}
                   width={hole.w}
                   height={hole.h}
-                  rx="12"
+                  rx="11"
                   fill="none"
-                  stroke="#EA580C"
-                  strokeWidth="2.8"
-                  strokeDasharray="6 4"
+                  stroke={p.cardStroke}
+                  strokeWidth="1.6"
+                  strokeOpacity="0.55"
                   style={{ pointerEvents: 'none' }}
                 />
-                <line
-                  x1={hole.x - 1}
-                  y1={hole.y - 5}
-                  x2={hole.x - 1}
-                  y2={hole.y + hole.h + 5}
-                  stroke="#DC2626"
+                {/* Subtle inner top-edge recessed bevel shadow */}
+                <path
+                  d={`M ${hole.x + 11} ${hole.y + 1.5} H ${hole.x + hole.w - 11}`}
+                  stroke="#0F172A"
+                  strokeOpacity="0.12"
                   strokeWidth="2"
-                  opacity="0.45"
-                  style={{ pointerEvents: 'none' }}
-                />
-                <line
-                  x1={hole.x + hole.w + 1}
-                  y1={hole.y - 5}
-                  x2={hole.x + hole.w + 1}
-                  y2={hole.y + hole.h + 5}
-                  stroke="#DC2626"
-                  strokeWidth="2"
-                  opacity="0.45"
+                  strokeLinecap="round"
                   style={{ pointerEvents: 'none' }}
                 />
               </svg>
@@ -723,7 +723,7 @@ export const PullStripInteractivePreview: React.FC<{
                   onClick={() => selectIndex(safeIdx - 1)}
                   disabled={safeIdx <= 0}
                   aria-label="向左拉动抽拉条"
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
                 >
                   <ChevronLeft className="h-3.5 w-3.5" />
                   <span>上一个</span>
@@ -733,7 +733,7 @@ export const PullStripInteractivePreview: React.FC<{
                   onClick={() => selectIndex(safeIdx + 1)}
                   disabled={safeIdx >= count - 1}
                   aria-label="向右拉动抽拉条"
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-40 cursor-pointer"
                 >
                   <span>下一个</span>
                   <ChevronRight className="h-3.5 w-3.5" />
@@ -746,7 +746,7 @@ export const PullStripInteractivePreview: React.FC<{
                   playCraftToySound(themeId, 'pull', soundEnabled);
                   onSpeakText(`${active.char}，${active.words[0]}。${active.mnemonic}`);
                 }}
-                className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold text-white cursor-pointer transition-opacity hover:opacity-90"
+                className="inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold text-white cursor-pointer transition-opacity hover:opacity-90"
                 style={{ backgroundColor: p.ribbonFill }}
               >
                 <Volume2 className="h-3.5 w-3.5" />
@@ -756,8 +756,8 @@ export const PullStripInteractivePreview: React.FC<{
               </button>
             </div>
 
-            {/* Quick-jump Strip Cells with Live Mini Costume Preview */}
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+            {/* Refined Minimal Quick-Jump Strip Tiles (zero rainbow pills!) */}
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
               {stripItems.map((entry, idx) => {
                 const selected = idx === safeIdx;
                 const c = costumes[idx];
@@ -767,87 +767,97 @@ export const PullStripInteractivePreview: React.FC<{
                     type="button"
                     onClick={() => selectIndex(idx)}
                     data-testid={`pull-strip-slot-${idx}`}
-                    className={`rounded-xl border-2 px-1.5 py-1.5 flex flex-col items-center gap-0.5 transition-all cursor-pointer ${
-                      selected ? 'shadow-xs scale-[1.02]' : 'border-slate-200 bg-white hover:border-orange-300'
+                    className={`rounded-xl border px-2 py-2 flex flex-col items-center gap-1 transition-all cursor-pointer ${
+                      selected
+                        ? 'shadow-xs'
+                        : 'border-slate-200/90 bg-white hover:border-slate-300 hover:bg-slate-50/50'
                     }`}
                     style={
                       selected
-                        ? { borderColor: p.cardStroke, backgroundColor: p.stageBg }
+                        ? {
+                            borderColor: p.cardStroke,
+                            backgroundColor: p.cardFill,
+                            boxShadow: `0 0 0 1px ${p.cardStroke}30`,
+                          }
                         : undefined
                     }
                   >
-                    <SwappingCostumeHeadSvg
-                      themeId={themeId}
-                      mascotKind={theme.mascotKind}
-                      costume={c}
-                      size={32}
-                    />
-                    <span
-                      className="rounded px-1 text-[9px] font-extrabold text-white leading-tight"
-                      style={{ backgroundColor: c.accentHex }}
+                    <div
+                      className="w-9 h-9 rounded-full flex items-center justify-center"
+                      style={{ backgroundColor: selected ? '#FFFFFF' : `${c.bgHex}80` }}
                     >
-                      {c.label}
-                    </span>
-                    <div className="flex items-baseline gap-1 mt-0.5">
+                      <SwappingCostumeHeadSvg
+                        themeId={themeId}
+                        mascotKind={theme.mascotKind}
+                        costume={c}
+                        size={30}
+                      />
+                    </div>
+                    <div className="flex items-baseline gap-1">
                       <span className="font-kai text-base font-bold text-slate-900 leading-none">
                         {entry.partner}
                       </span>
-                      <span className="text-[10px] font-bold text-slate-600">→ {entry.char}</span>
+                      <span className="text-[10px] font-medium text-slate-500">→ {entry.char}</span>
                     </div>
+                    <span className="text-[10px] font-medium text-slate-500 leading-none truncate max-w-full">
+                      {c.label}
+                    </span>
                   </button>
                 );
               })}
             </div>
           </>
         ) : (
-          /* EXPLODED VIEW: SHOW THE 2 SEPARATE FACE-SWAP PRINTABLE PHYSICAL COMPONENTS */
+          /* EXPLODED VIEW: SHOW THE 2 SEPARATE PRINTABLE PHYSICAL COMPONENTS */
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3" data-testid="pull-strip-exploded-view">
-            {/* Part A: Cartoon Cutout Hole Card */}
-            <div className="rounded-xl border-2 border-dashed border-teal-300 bg-white p-3 space-y-2">
-              <div className="flex items-center justify-between text-xs font-bold text-teal-900">
+            {/* Part A: Refined Cutout Hole Card */}
+            <div className="rounded-xl border border-dashed border-slate-300 bg-[#FAF9F6] p-3.5 space-y-2">
+              <div className="flex items-center justify-between text-xs font-semibold text-slate-900">
                 <span>{compA.code}：{compA.name}</span>
-                <span className="text-[10px] text-slate-500">单独打印</span>
+                <span className="text-[10px] font-medium text-slate-500">每页 A4 印 1 份</span>
               </div>
               <div className="flex justify-center py-1">
                 <div
-                  className="w-[204px] h-[170px] rounded-2xl border-[3px] p-2.5 flex flex-col items-center justify-between"
-                  style={{ backgroundColor: p.cardFill, borderColor: p.cardStroke }}
+                  className="w-[206px] h-[168px] rounded-2xl border p-3 flex flex-col justify-between shadow-xs"
+                  style={{ backgroundColor: p.cardFill, borderColor: `${p.cardStroke}66` }}
                 >
-                  <span
-                    className="rounded-full px-2.5 py-0.5 text-[10px] font-extrabold text-white"
-                    style={{ backgroundColor: p.ribbonFill }}
-                  >
-                    【{radical.name}】· 变脸窗
-                  </span>
+                  <div className="flex items-center justify-between text-[10px] border-b border-slate-900/10 pb-1">
+                    <span className="font-bold" style={{ color: p.cardStroke }}>
+                      {radical.name}
+                    </span>
+                    <span className="text-slate-500">{theme.mascotName}</span>
+                  </div>
                   <div className="flex items-center justify-center gap-3">
-                    <span className="font-kai text-5xl font-bold text-[#C62828] leading-none">
+                    <span className="font-kai text-5xl font-bold text-[#B91C1C] leading-none">
                       {radical.symbol}
                     </span>
-                    <div className="w-[48px] h-[88px] rounded-md border-2 border-dashed border-red-600 bg-white/95 flex flex-col items-center justify-center text-center px-0.5">
-                      <span className="text-[8.5px] font-extrabold text-red-600 leading-tight">
-                        ✂️ 镂空<br />变脸+<br />单字窗
+                    <div className="w-[46px] h-[84px] rounded-lg border border-dashed border-red-500 bg-white flex flex-col items-center justify-center text-center px-0.5">
+                      <span className="text-[8px] font-bold text-red-600 leading-tight">
+                        镂空窗<br />25×52<br />mm
                       </span>
                     </div>
                   </div>
-                  <div className="text-[9px] font-bold text-slate-700">洞口 25×52mm（上变脸·下拼字）</div>
+                  <div className="text-[9px] text-center font-medium text-slate-600">
+                    上露变脸 · 下露单字
+                  </div>
                 </div>
               </div>
               <p className="text-[11px] text-slate-600">{compA.dimensionSpec}</p>
             </div>
 
-            {/* Part B: Cartoon Face-Swap Long Draggable Strip */}
-            <div className="rounded-xl border-2 border-dashed border-amber-300 bg-white p-3 space-y-2 flex flex-col justify-between">
-              <div className="flex items-center justify-between text-xs font-bold text-amber-900">
+            {/* Part B: Refined Long Draggable Strip */}
+            <div className="rounded-xl border border-dashed border-slate-300 bg-[#FAF9F6] p-3.5 space-y-2 flex flex-col justify-between">
+              <div className="flex items-center justify-between text-xs font-semibold text-slate-900">
                 <span>{compB.code}：{compB.name}</span>
-                <span className="text-[10px] text-slate-500">单独打印</span>
+                <span className="text-[10px] font-medium text-slate-500">每页 A4 印 1 份</span>
               </div>
               <div className="py-3">
                 <div
-                  className="w-full h-[94px] rounded-lg border-2 bg-white flex items-stretch overflow-hidden"
-                  style={{ borderColor: p.cardStroke }}
+                  className="w-full h-[90px] rounded-lg border bg-white flex items-stretch overflow-hidden shadow-xs"
+                  style={{ borderColor: `${p.cardStroke}55` }}
                 >
                   <div
-                    className="w-8 shrink-0 flex items-center justify-center text-[8px] font-extrabold text-white px-0.5 text-center leading-tight"
+                    className="w-7 shrink-0 flex items-center justify-center text-[7.5px] font-semibold text-white px-0.5 text-center leading-tight"
                     style={{ backgroundColor: p.handleFill }}
                   >
                     {theme.pullStrip.leftHandle}
@@ -859,21 +869,15 @@ export const PullStripInteractivePreview: React.FC<{
                     {stripItems.map((e, idx) => (
                       <div
                         key={e.char}
-                        className="border-r border-dotted border-slate-300 last:border-r-0 flex flex-col items-center justify-center gap-0.5 py-1"
-                        style={{
-                          backgroundColor:
-                            themeId === 'magic-train'
-                              ? trainCellColors[idx % trainCellColors.length]
-                              : '#FFFFFF',
-                        }}
+                        className="border-r border-slate-200 last:border-r-0 flex flex-col items-center justify-center gap-0.5 py-1 bg-white"
                       >
                         <SwappingCostumeHeadSvg
                           themeId={themeId}
                           mascotKind={theme.mascotKind}
                           costume={costumes[idx]}
-                          size={28}
+                          size={26}
                         />
-                        <span className="text-[7.5px] font-bold text-orange-700 leading-none">{e.pinyin}</span>
+                        <span className="text-[7.5px] font-semibold text-amber-700 leading-none">{e.pinyin}</span>
                         <span className="font-kai text-lg font-bold text-slate-900 leading-none">
                           {e.partner}
                         </span>
@@ -881,7 +885,7 @@ export const PullStripInteractivePreview: React.FC<{
                     ))}
                   </div>
                   <div
-                    className="w-8 shrink-0 flex items-center justify-center text-[8px] font-extrabold text-white px-0.5 text-center leading-tight"
+                    className="w-7 shrink-0 flex items-center justify-center text-[7.5px] font-semibold text-white px-0.5 text-center leading-tight"
                     style={{ backgroundColor: p.handleFill }}
                   >
                     {theme.pullStrip.rightHandle}
@@ -893,8 +897,8 @@ export const PullStripInteractivePreview: React.FC<{
           </div>
         )}
 
-        <p className="text-xs text-slate-700 bg-amber-50/70 border border-amber-200/70 rounded-lg px-3 py-2">
-          <strong>趣味记忆口诀：</strong>
+        <p className="text-xs text-slate-600 bg-[#FAF9F6] border border-slate-200/80 rounded-xl px-3.5 py-2.5 leading-relaxed">
+          <strong className="text-slate-800">趣味记忆口诀：</strong>
           {active.mnemonic}（常用词：{active.words.join('、')}）
         </p>
       </div>
@@ -903,9 +907,10 @@ export const PullStripInteractivePreview: React.FC<{
 };
 
 /**
- * 1-PRINT) 1:1 MILLIMETER-CALIBRATED CARTOON COMPONENT SHEETS FOR 偏旁识字抽拉卡
- * - part-a: 组件 ① 有洞偏旁底卡 (2 full-scale 136×116mm cartoon cutout cards with 24×34mm single-char hole!)
- * - part-b: 组件 ② 可拖动部件长条 (3 full-scale 186×34mm themed strips, 26mm/cell pitch > 24mm hole!)
+ * 1-PRINT) 1:1 MILLIMETER-CALIBRATED COMPONENT SHEETS FOR 偏旁识字抽拉卡
+ * Strictly ONE complete copy per A4 page:
+ * - part-a: 1 × 142×114mm refined cutout base card + 50mm ruler + assembly & word reference card
+ * - part-b: 1 × 184×52mm refined sliding strip + 50mm ruler + parent play guide
  */
 export const PullStripComponentPrintPage: React.FC<{
   radical: RadicalItem;
@@ -935,161 +940,171 @@ export const PullStripComponentPrintPage: React.FC<{
   );
   const [compA, compB] = RADICAL_CRAFT_META['pull-strip'].components;
   const activeComp = componentRole === 'part-a' ? compA : compB;
-  const trainCellColors = ['#FEF3C7', '#E0F2FE', '#DCFCE7', '#FCE7F3', '#EDE9FE', '#FFEDD5'];
+  const cleanMeaning = radical.meaningTag.replace(/^和|^与/, '').replace(/有关$/, '');
 
-  const renderCutoutBaseCard = (copyIdx: number) => (
+  const renderCutoutBaseCard = () => (
     <div
-      key={`base-card-${copyIdx}`}
       className="relative flex flex-col items-center"
-      style={{ width: '144mm' }}
+      style={{ width: '146mm' }}
+      data-testid="pull-strip-print-base-card"
     >
-      <div className="w-full flex items-center justify-between text-[9.5px] font-bold text-slate-600 mb-1">
+      <div className="w-full flex items-center justify-between text-[9.5px] font-semibold text-slate-600 mb-1.5">
         <span className="flex items-center gap-1">
-          <Scissors className="h-3 w-3" />
+          <Scissors className="h-3 w-3 text-slate-500" />
           <span>
-            {theme.mascotName}变脸底卡 #{copyIdx + 1} · 沿外虚线剪下，挖空红色「变脸+单字」方洞并划开左右红线
+            {radical.name} · {theme.mascotName}变脸底卡（每页 1 份 · 沿外虚线剪下，挖空中间红虚线窗并划开左右红线）
           </span>
         </span>
-        <span className="text-slate-500">142×114mm</span>
+        <span className="text-slate-500 tabular-nums shrink-0">142×114mm</span>
       </div>
 
-      {/* Exact 142mm x 114mm Cartoon Cutout Base Card */}
+      {/* Exact 142mm x 114mm Refined Matte Cardstock Cutout Base Card */}
       <div
-        className="rounded-[9mm] border-[0.8mm] border-dashed border-slate-600 p-[2mm] bg-white"
+        className="rounded-[8mm] border-[0.55mm] border-dashed border-slate-500 p-[2.2mm] bg-white"
         style={{ width: '142mm', height: '114mm' }}
       >
         <div
-          className="w-full h-full rounded-[7mm] border-[1.2mm] relative flex flex-col justify-between px-[5mm] py-[2.5mm]"
+          className="w-full h-full rounded-[6mm] border-[0.65mm] relative flex flex-col justify-between px-[6mm] py-[3.5mm]"
           style={{
             backgroundColor: p.cardFill,
-            borderColor: p.cardStroke,
+            borderColor: `${p.cardStroke}80`,
           }}
         >
-          {/* Card top header */}
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span
-                className="inline-block rounded-full px-2.5 py-0.5 text-[11px] font-extrabold text-white"
-                style={{ backgroundColor: p.ribbonFill }}
-              >
-                【{radical.name}】· {theme.mascotName}变脸窗
+          {/* Subtle inner editorial hairline frame */}
+          <div
+            className="pointer-events-none absolute inset-[2mm] rounded-[4.5mm] border"
+            style={{ borderColor: `${p.cardStroke}26` }}
+          />
+
+          {/* Refined unboxed card header */}
+          <div
+            className="relative flex items-center justify-between pb-[1.5mm] border-b"
+            style={{ borderColor: `${p.cardStroke}24` }}
+          >
+            <div className="flex items-baseline gap-2">
+              <span className="text-[12.5px] font-bold" style={{ color: p.cardStroke }}>
+                {radical.name}
               </span>
-              <span className="text-[9.5px] font-bold text-slate-700">
-                大多与{radical.meaningTag.replace(/^和|^与/, '').replace(/有关$/, '')}有关
+              <span className="text-[9.5px] font-medium text-slate-600">
+                · 与{cleanMeaning}有关
               </span>
             </div>
-            <span className="text-[9px] font-bold text-slate-700 bg-white/90 rounded-md px-1.5 py-0.5 border border-slate-200">
-              组件 ① 底卡
+            <span className="text-[9px] font-medium text-slate-500">
+              {theme.mascotName} · 组件 ①
             </span>
           </div>
 
-          {/* Center Fixed Radical + Exact 25mm x 52mm Unified Face-Swap + Glyph Cutout Hole */}
-          <div className="flex-1 flex items-center justify-center relative">
+          {/* Center Fixed Radical + Exact 25mm x 52mm Unified Cutout Window */}
+          <div className="relative flex-1 flex items-center justify-center">
             {layout === 'enclosure' ? (
-              <div className="relative flex items-center justify-center" style={{ width: '74mm', height: '70mm' }}>
-                <span className="font-kai text-[158px] leading-none text-slate-900 select-none">
+              <div className="relative flex items-center justify-center" style={{ width: '84mm', height: '72mm' }}>
+                <span
+                  className="font-kai leading-none text-slate-900 select-none"
+                  style={{ fontSize: '178px', transform: 'translateY(-3px) scaleX(1.16)' }}
+                >
                   {radical.symbol}
                 </span>
                 <div
-                  className="absolute bottom-[3mm] left-1/2 -translate-x-1/2 bg-white flex flex-col items-center justify-center text-center"
+                  className="absolute bottom-[2mm] left-1/2 -translate-x-1/2 bg-white flex flex-col items-center justify-center text-center rounded-[2.5mm]"
                   style={{
                     width: '25mm',
                     height: '52mm',
-                    border: '0.7mm dashed #DC2626',
+                    border: '0.5mm dashed #DC2626',
                   }}
                 >
-                  <div className="absolute -left-[0.6mm] -top-[2mm] w-[0.6mm] bg-red-600" style={{ height: '56mm' }} />
-                  <div className="absolute -right-[0.6mm] -top-[2mm] w-[0.6mm] bg-red-600" style={{ height: '56mm' }} />
-                  <span className="text-[8.5px] font-extrabold text-red-600 leading-tight px-1">
-                    ✂️ 挖空方洞<br />25×52mm
+                  <div className="absolute -left-[0.5mm] -top-[2mm] w-[0.45mm] bg-red-600" style={{ height: '56mm' }} />
+                  <div className="absolute -right-[0.5mm] -top-[2mm] w-[0.45mm] bg-red-600" style={{ height: '56mm' }} />
+                  <span className="text-[8px] font-bold text-red-600 leading-tight px-1">
+                    ✂ 挖空方洞<br />25×52mm
                   </span>
-                  <span className="text-[7.5px] text-slate-500 mt-1.5 leading-tight">
+                  <span className="text-[7px] text-slate-500 mt-1.5 leading-tight">
                     上露变脸<br />下露单字
                   </span>
                 </div>
               </div>
             ) : layout === 'top-bottom' ? (
-              <div className="flex flex-col items-center gap-[1mm]">
-                <span className="font-kai text-[42px] leading-none font-bold text-[#C62828]">
+              <div className="flex flex-col items-center gap-[1.5mm]">
+                <span className="font-kai text-[44px] leading-none font-bold text-[#B91C1C]">
                   {radical.symbol}
                 </span>
                 <div
-                  className="relative bg-white flex flex-col items-center justify-center text-center"
+                  className="relative bg-white flex flex-col items-center justify-center text-center rounded-[2.5mm]"
                   style={{
                     width: '25mm',
                     height: '52mm',
-                    border: '0.7mm dashed #DC2626',
+                    border: '0.5mm dashed #DC2626',
                   }}
                 >
-                  <div className="absolute -left-[0.6mm] -top-[2mm] w-[0.6mm] bg-red-600" style={{ height: '56mm' }} />
-                  <div className="absolute -right-[0.6mm] -top-[2mm] w-[0.6mm] bg-red-600" style={{ height: '56mm' }} />
-                  <span className="text-[8.5px] font-extrabold text-red-600 leading-tight px-1">
-                    ✂️ 挖空方洞<br />25×52mm
+                  <div className="absolute -left-[0.5mm] -top-[2mm] w-[0.45mm] bg-red-600" style={{ height: '56mm' }} />
+                  <div className="absolute -right-[0.5mm] -top-[2mm] w-[0.45mm] bg-red-600" style={{ height: '56mm' }} />
+                  <span className="text-[8px] font-bold text-red-600 leading-tight px-1">
+                    ✂ 挖空方洞<br />25×52mm
                   </span>
-                  <span className="text-[7.5px] text-slate-500 mt-1.5 leading-tight">
+                  <span className="text-[7px] text-slate-500 mt-1.5 leading-tight">
                     上露变脸<br />下露单字
                   </span>
                 </div>
               </div>
             ) : (
-              <div className="flex items-center justify-center gap-[3.5mm]">
-                <span className="font-kai text-[96px] leading-none font-bold text-[#C62828]">
+              <div className="flex items-center justify-center gap-[5mm]">
+                <span className="font-kai text-[100px] leading-none font-bold text-[#B91C1C]">
                   {radical.symbol}
                 </span>
                 <div
-                  className="relative bg-white flex flex-col items-center justify-center text-center"
+                  className="relative bg-white flex flex-col items-center justify-center text-center rounded-[2.5mm]"
                   style={{
                     width: '25mm',
                     height: '52mm',
-                    border: '0.7mm dashed #DC2626',
+                    border: '0.5mm dashed #DC2626',
                   }}
                 >
-                  <div className="absolute -left-[0.6mm] -top-[2mm] w-[0.6mm] bg-red-600" style={{ height: '56mm' }} />
-                  <div className="absolute -right-[0.6mm] -top-[2mm] w-[0.6mm] bg-red-600" style={{ height: '56mm' }} />
-                  <span className="text-[8.5px] font-extrabold text-red-600 leading-tight px-1">
-                    ✂️ 挖空方洞<br />25×52mm
+                  <div className="absolute -left-[0.5mm] -top-[2mm] w-[0.45mm] bg-red-600" style={{ height: '56mm' }} />
+                  <div className="absolute -right-[0.5mm] -top-[2mm] w-[0.45mm] bg-red-600" style={{ height: '56mm' }} />
+                  <span className="text-[8px] font-bold text-red-600 leading-tight px-1">
+                    ✂ 挖空方洞<br />25×52mm
                   </span>
-                  <span className="text-[7.5px] text-slate-500 mt-1.5 leading-tight">
+                  <span className="text-[7px] text-slate-500 mt-1.5 leading-tight">
                     上露变脸<br />下露单字
                   </span>
-                </div>
-                <div className="w-[26mm] text-[8.5px] text-slate-700 leading-snug text-center border-l border-dotted border-slate-400/60 pl-1.5">
-                  变装遮挡区<br />严格只露 1 格
                 </div>
               </div>
             )}
           </div>
 
+          {/* Clean unboxed footer line */}
           <div
-            className="w-full text-center text-[8.8px] font-bold text-slate-800 bg-white/90 rounded-full py-0.5 px-2 border"
-            style={{ borderColor: `${p.cardStroke}55` }}
+            className="relative w-full text-center text-[8.5px] font-medium text-slate-700 bg-white/90 rounded-[2mm] py-[1mm] px-2 border"
+            style={{ borderColor: `${p.cardStroke}26` }}
           >
-            拉动变装可拼：{stripItems.map((e, i) => `${e.char}(${costumes[i].label})`).join(' · ')}
+            可拼生字：{stripItems.map((e) => `${e.char}（${e.words[0]}）`).join(' · ')}
           </div>
         </div>
       </div>
     </div>
   );
 
-  const renderDraggableStrip = (copyIdx: number) => (
-    <div key={`drag-strip-${copyIdx}`} className="flex flex-col items-center space-y-1">
+  const renderDraggableStrip = () => (
+    <div
+      className="flex flex-col items-center space-y-1.5"
+      data-testid="pull-strip-print-sliding-strip"
+    >
       <div className="w-[184mm] flex items-center justify-between text-[9.5px] text-slate-600">
-        <span className="font-bold flex items-center gap-1">
-          <Scissors className="h-3 w-3" />
+        <span className="font-semibold flex items-center gap-1">
+          <Scissors className="h-3 w-3 text-slate-500" />
           <span>
-            {theme.themeName}变装部件长条 #{copyIdx + 1}（配套「{radical.symbol} {radical.name}」组件①底卡）· 沿虚线剪成长条
+            {radical.name}（{radical.symbol}）· 变装部件长条（每页 1 份 · 沿外虚线剪下，穿入组件①底卡切缝）
           </span>
         </span>
-        <span className="text-slate-500">总长 184mm × 高 52mm · 格宽 26mm</span>
+        <span className="text-slate-500 tabular-nums shrink-0">184×52mm · 每格 26mm</span>
       </div>
 
-      {/* Exact 184mm x 52mm Face-Swap Sliding Strip: 14mm left handle + 6*26mm cells + 14mm right handle */}
+      {/* Exact 184mm x 52mm Refined Ivory Sliding Strip: 14mm left handle + 6*26mm cells + 14mm right handle */}
       <div
-        className="border-[0.7mm] border-dashed bg-white flex items-stretch overflow-hidden rounded-[2mm]"
-        style={{ width: '184mm', height: '52mm', borderColor: p.cardStroke }}
+        className="border-[0.55mm] border-dashed bg-white flex items-stretch overflow-hidden rounded-[2mm]"
+        style={{ width: '184mm', height: '52mm', borderColor: '#475569' }}
       >
         <div
-          className="shrink-0 flex items-center justify-center font-extrabold text-[9px] border-r border-slate-300 text-center leading-tight px-0.5"
+          className="shrink-0 flex items-center justify-center font-semibold text-[8.5px] text-center leading-tight px-0.5"
           style={{ width: '14mm', backgroundColor: p.handleFill, color: p.handleText }}
         >
           {theme.pullStrip.leftHandle}
@@ -1101,34 +1116,28 @@ export const PullStripComponentPrintPage: React.FC<{
             return (
               <div
                 key={`${entry.char}-${idx}`}
-                className="border-r border-dotted border-slate-300 last:border-r-0 flex flex-col items-center justify-between py-[1.5mm] relative"
-                style={{
-                  width: '26mm',
-                  backgroundColor:
-                    themeId === 'magic-train'
-                      ? trainCellColors[idx % trainCellColors.length]
-                      : '#FFFFFF',
-                }}
+                className="border-r border-slate-200 last:border-r-0 flex flex-col items-center justify-between py-[2mm] relative bg-white"
+                style={{ width: '26mm' }}
               >
-                <div
-                  className="rounded-md px-0.5 flex items-center justify-center"
-                  style={{ backgroundColor: themeId === 'magic-train' ? 'transparent' : c.bgHex }}
-                >
-                  <SwappingCostumeHeadSvg
-                    themeId={themeId}
-                    mascotKind={theme.mascotKind}
-                    costume={c}
-                    size={64}
-                  />
+                <div className="flex flex-col items-center gap-[1mm]">
+                  <div
+                    className="w-[17.5mm] h-[17.5mm] rounded-full flex items-center justify-center"
+                    style={{ backgroundColor: `${c.bgHex}99` }}
+                  >
+                    <SwappingCostumeHeadSvg
+                      themeId={themeId}
+                      mascotKind={theme.mascotKind}
+                      costume={c}
+                      size={56}
+                    />
+                  </div>
+                  <span className="text-[7.5px] font-semibold text-slate-500 leading-none">
+                    {c.label}
+                  </span>
                 </div>
-                <span
-                  className="rounded-full px-1.5 py-[0.3mm] text-[7px] font-extrabold text-white leading-none"
-                  style={{ backgroundColor: c.accentHex }}
-                >
-                  {c.label}
-                </span>
+                <div className="w-[12mm] h-px bg-slate-200/80" />
                 <div className="flex flex-col items-center leading-none pb-[0.5mm]">
-                  <span className="text-[9.5px] font-bold text-[#C2410C] leading-none mb-[0.5mm]">
+                  <span className="text-[10px] font-bold text-[#B45309] leading-none mb-[0.6mm]">
                     {entry.pinyin}
                   </span>
                   <span className="font-kai text-[32px] font-bold text-slate-900 leading-none">
@@ -1141,7 +1150,7 @@ export const PullStripComponentPrintPage: React.FC<{
         </div>
 
         <div
-          className="shrink-0 flex items-center justify-center font-extrabold text-[9px] border-l border-slate-300 text-center leading-tight px-0.5"
+          className="shrink-0 flex items-center justify-center font-semibold text-[8.5px] text-center leading-tight px-0.5"
           style={{ width: '14mm', backgroundColor: p.handleFill, color: p.handleText }}
         >
           <span style={{ writingMode: 'vertical-rl' }}>{radical.name}</span>
@@ -1155,47 +1164,69 @@ export const PullStripComponentPrintPage: React.FC<{
       className="print-page rounded-lg border border-slate-300 bg-white p-4 shadow-sm flex flex-col justify-between min-h-[1060px] print:min-h-[274mm]"
       data-testid={`craft-print-page-pull-strip-${componentRole}`}
     >
-      <div className="flex-1 flex flex-col gap-2.5">
+      <div className="flex-1 flex flex-col gap-4">
         <EpsonPageMaterialBanner
           material={material}
           componentCode={activeComp.code}
           componentName={activeComp.name}
           dimensionSpec={activeComp.dimensionSpec}
-          pageTitle={`${radical.symbol} ${radical.name} · ${theme.themeName}变脸抽拉卡`}
+          pageTitle={`${radical.symbol} ${radical.name} · ${theme.themeName}变脸抽拉卡（每页 1 份）`}
           pageIndex={pageIndex}
           totalPages={totalPages}
           batchLabel={batchLabel}
         />
 
         {componentRole === 'part-a' ? (
-          <div className="flex-1 flex flex-col items-center justify-around py-0.5">
-            {renderCutoutBaseCard(0)}
-            {renderCutoutBaseCard(1)}
-          </div>
-        ) : (
-          <div className="flex-1 flex flex-col items-center justify-around py-1 gap-3">
-            {renderDraggableStrip(0)}
-            {renderDraggableStrip(1)}
+          <div className="flex-1 flex flex-col items-center justify-center gap-6 py-2">
+            {renderCutoutBaseCard()}
 
             <div
-              className="rounded-xl border p-3 text-xs text-slate-700 space-y-1.5"
-              style={{ width: '184mm', backgroundColor: p.stageBg, borderColor: `${p.cardStroke}45` }}
+              className="w-full max-w-[164mm] rounded-xl border border-slate-200 bg-[#FAF9F6] p-4 space-y-3 text-xs text-slate-700"
             >
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/80">
                 <span className="font-bold text-slate-900">
-                  {theme.mascotName}变装亲子陪玩口诀（每拉 1 格看变装 + 拼新字）：
+                  制作与装配指引（搭配「组件② 可拖动变装部件长条」）
                 </span>
-                <span className="text-[10px] text-slate-500">
-                  校验尺：实测单格宽 26mm × 高 52mm（请用 100% 实际大小打印）
-                </span>
+                <MillimeterCalibrationRuler />
               </div>
-              <div className="grid grid-cols-2 gap-1.5 text-[10.5px]">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[10.5px] leading-relaxed">
+                <div>
+                  <strong className="text-slate-900">1. 裁剪外框</strong>
+                  <p className="mt-0.5 text-slate-600">沿最外圈虚线剪下 142×114mm 底卡，四边可略修圆角更护手。</p>
+                </div>
+                <div>
+                  <strong className="text-slate-900">2. 挖洞与划缝</strong>
+                  <p className="mt-0.5 text-slate-600">用美工刀挖空中间 25×52mm 红色虚线窗，并沿窗左右红线略向上下各延伸 2mm 划开。</p>
+                </div>
+                <div>
+                  <strong className="text-slate-900">3. 穿条试玩</strong>
+                  <p className="mt-0.5 text-slate-600">将「组件② 长条」从底卡背面穿入左右红线切缝，左右抽拉即可逐字变脸拼读。</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="flex-1 flex flex-col items-center justify-center gap-6 py-2">
+            {renderDraggableStrip()}
+
+            <div
+              className="rounded-xl border border-slate-200 bg-[#FAF9F6] p-4 text-xs text-slate-700 space-y-3"
+              style={{ width: '184mm' }}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-200/80">
+                <span className="font-bold text-slate-900">
+                  {theme.mascotName} · 亲子陪玩拼读口诀（每拉 1 格读字并组词）
+                </span>
+                <MillimeterCalibrationRuler />
+              </div>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-[10.5px]">
                 {stripItems.map((e, idx) => (
-                  <div key={e.char}>
-                    <strong>
-                      {radical.symbol}+{e.partner}={e.char}（{e.pinyin} · {costumes[idx].label}）
+                  <div key={e.char} className="leading-snug">
+                    <strong className="text-slate-900">
+                      {radical.symbol} + {e.partner} = {e.char}
                     </strong>
-                    ：{costumes[idx].reactionLine}
+                    <span className="text-slate-500">（{e.pinyin} · {e.words[0]} · {costumes[idx].label}）</span>
+                    <div className="text-slate-600 mt-0.5">{e.mnemonic}</div>
                   </div>
                 ))}
               </div>
@@ -1207,7 +1238,7 @@ export const PullStripComponentPrintPage: React.FC<{
       <div className="border-t border-slate-200 pt-2 flex items-center justify-between text-[10px] text-slate-500 shrink-0">
         <span>{activeComp.cutTip}</span>
         <span className="font-semibold text-slate-700">
-          字趣启蒙 · {theme.themeName} · {activeComp.code}（100% 实际比例打印）
+          字趣启蒙 · {theme.themeName} · {activeComp.code}（100% 实际比例 · 每页 1 份）
         </span>
       </div>
     </section>

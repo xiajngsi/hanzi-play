@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Download, Info, Loader2, Printer, RefreshCw, X } from 'lucide-react';
+import { CheckCircle2, Download, FileArchive, Info, Loader2, Printer, RefreshCw, X } from 'lucide-react';
 import type {
   BedtimeStory,
   CharMemoryRecord,
@@ -67,6 +67,7 @@ interface PrintStudioModalProps {
   charMemory?: Record<string, CharMemoryRecord>;
   customImages: Record<string, string>;
   stories: BedtimeStory[];
+  onDownloadAllRadicals?: () => void;
   onClose: () => void;
 }
 
@@ -79,6 +80,7 @@ export const PrintStudioModal: React.FC<PrintStudioModalProps> = ({
   charMemory,
   customImages,
   stories,
+  onDownloadAllRadicals,
   onClose,
 }) => {
   const [config, setConfig] = useState<PrintConfig>(initialConfig);
@@ -448,8 +450,19 @@ export const PrintStudioModal: React.FC<PrintStudioModalProps> = ({
               className="inline-flex items-center gap-1.5 rounded-lg border border-teal-700/30 bg-teal-50/70 px-3.5 py-2 text-sm font-semibold text-teal-800 hover:bg-teal-100/80 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Download className="h-4 w-4" />
-              <span>{pendingAction === 'download' ? '正在打包…' : '下载打印文件'}</span>
+              <span>{pendingAction === 'download' ? '正在打包…' : '下载当前打印文件'}</span>
             </button>
+            {onDownloadAllRadicals && (
+              <button
+                type="button"
+                onClick={onDownloadAllRadicals}
+                data-testid="btn-print-modal-download-all-radicals"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-orange-300 bg-orange-50 px-3.5 py-2 text-sm font-semibold text-orange-900 hover:bg-orange-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <FileArchive className="h-4 w-4 text-orange-700" />
+                <span>下载全部偏旁资料</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={onClose}

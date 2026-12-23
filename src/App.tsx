@@ -95,6 +95,7 @@ const OceanFishingGame = React.lazy(() =>
 );
 import { GamesHubView } from './components/GamesHubView';
 import { PrintStudioModal } from './components/PrintStudioModal';
+import { RadicalBulkDownloadModal } from './components/RadicalBulkDownloadModal';
 import { KnownCharsScreenerModal } from './components/KnownCharsScreenerModal';
 import { PhotoRecognizeModal } from './components/PhotoRecognizeModal';
 import { CloudAccountMenu, type CloudSyncState } from './components/CloudAccountMenu';
@@ -182,6 +183,7 @@ export default function App() {
 
   // Print Center Modal state
   const [printOpen, setPrintOpen] = useState(false);
+  const [bulkDownloadOpen, setBulkDownloadOpen] = useState(false);
   const [printConfig, setPrintConfig] = useState<PrintConfig>({
     scope: 'single-radical',
     radicalId: 17, // 氵 三点水
@@ -1423,6 +1425,7 @@ export default function App() {
             onPracticeChar={handlePracticeChar}
             onPrintSingleRadical={handleOpenPrintSingleRadical}
             onOpenPrintCheckIn={() => handleOpenPrintCheckIn('radicals-80')}
+            onDownloadAllRadicals={() => setBulkDownloadOpen(true)}
             onRegenerateImage={handleRegenerateImage}
             onResetImage={handleResetImage}
             onGenerateAiRadicalStory={handleGenerateAiRadicalStory}
@@ -1603,7 +1606,19 @@ export default function App() {
         charMemory={progress.charMemory}
         customImages={customImages}
         stories={stories}
+        onDownloadAllRadicals={() => setBulkDownloadOpen(true)}
         onClose={() => setPrintOpen(false)}
+      />
+
+      {/* One-Click All-80-Radicals Printable Materials ZIP Packager */}
+      <RadicalBulkDownloadModal
+        isOpen={bulkDownloadOpen}
+        progress={progress}
+        gridStyle={progress.gridStyle}
+        masteredRadicals={masteredRadicalsSet}
+        recognizedChars={recognizedCharsSet}
+        customImages={customImages}
+        onClose={() => setBulkDownloadOpen(false)}
       />
     </div>
   );

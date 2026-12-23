@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
+  FileArchive,
   Layers,
   Plus,
   Printer,
@@ -47,12 +48,14 @@ interface RadicalCraftStudioViewProps {
   progress: LearningProgress;
   initialRadicalId?: number | null;
   onSpeakText: (text: string) => void;
+  onDownloadAllRadicals?: () => void;
 }
 
 export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
   progress,
   initialRadicalId,
   onSpeakText,
+  onDownloadAllRadicals,
 }) => {
   const featuredRadicals = useMemo(() => getFeaturedCraftRadicals(), []);
   const [craftType, setCraftType] = useState<RadicalCraftType>('pull-strip');
@@ -257,6 +260,17 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {onDownloadAllRadicals && (
+            <button
+              type="button"
+              onClick={onDownloadAllRadicals}
+              data-testid="btn-craft-download-all-radicals"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-teal-700/30 bg-teal-50/70 px-3.5 py-2 text-xs font-semibold text-teal-900 hover:bg-teal-100/80 cursor-pointer"
+            >
+              <FileArchive className="h-3.5 w-3.5 text-[#157A6E]" />
+              <span>下载全部 80 偏旁打印资料</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={handleLoadRecommendedMultiMaterialPack}
