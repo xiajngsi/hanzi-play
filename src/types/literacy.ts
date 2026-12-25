@@ -181,7 +181,7 @@ export interface PedagogyPrinciple {
 
 export type AppTab = 'overview' | 'radicals' | 'daily300' | 'reading' | 'workshop' | 'cosmic';
 
-export type OverviewSubTab = 'roadmap' | 'pedagogy';
+export type OverviewSubTab = 'roadmap' | 'history' | 'pedagogy';
 
 export type ReadingSubTab = 'bedtime' | 'radical-reading' | 'chants';
 
@@ -220,12 +220,15 @@ export interface StoryChecklist {
   retold: boolean;
 }
 
+export type StoryTier = 'starter' | 'intermediate' | 'fluent';
+
 export interface BedtimeStory {
   id: string;
   createdAt: string;
   source: 'curated' | 'ai';
   title: string;
   theme: StoryTheme;
+  tier?: StoryTier;
   focusRadicalId?: number;
   targetChars: string[];
   reviewChars?: string[];
@@ -239,6 +242,7 @@ export interface BedtimeStory {
   vocabulary: StoryVocabularyItem[];
   parentQuestions: string[];
   illustrationPrompt: string;
+  defaultImageUrl?: string;
   completedChecks: StoryChecklist;
 }
 
@@ -322,4 +326,5 @@ export interface PrintConfig {
   colorMode: 'color' | 'ink-saver';
   gridStyle: 'tianzige' | 'mizige';
   includeCover: boolean;
+  includeTracing?: boolean;
 }

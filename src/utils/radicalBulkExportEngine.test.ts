@@ -20,15 +20,26 @@ test('buildAllRadicalsExportPlan covers all 80 radicals across catalog, lessons,
   assert.equal(fig1Task.radicalIds?.length, 80);
   assert.equal(fig1Task.estimatedPages, 27);
 
+  const confusableTask = plan.tasks.find((t) => t.kind === 'confusable-pairs');
+  assert.ok(confusableTask, 'bulk plan should include confusable radical pairs chart');
+  assert.equal(confusableTask.estimatedPages, 2);
+
   const lessonTasks = plan.tasks.filter((t) => t.kind === 'single-lessons');
   assert.equal(lessonTasks.length, 4);
   const coveredLessonIds = new Set(lessonTasks.flatMap((t) => t.radicalIds ?? []));
   assert.equal(coveredLessonIds.size, 80);
 
   const craftTasks = plan.tasks.filter((t) => t.kind === 'craft-radical');
-  // 4 craft types × 2 components × 2 chunks (40+40) = 16 booklets
-  assert.equal(craftTasks.length, 16);
-  for (const craftType of ['pull-strip', 'radical-wheel', 'flip-peek', 'magnet-sticker'] as const) {
+  // pull-strip combined (2 chunks) + 3 split craft types × 2 components × 2 chunks = 14 booklets
+  assert.equal(craftTasks.length, 14);
+  const pullCombinedIds = new Set(
+    craftTasks
+      .filter((t) => t.craftType === 'pull-strip' && t.componentRole === 'combined')
+      .flatMap((t) => t.radicalIds ?? [])
+  );
+  assert.equal(pullCombinedIds.size, 80, 'pull-strip combined must cover all 80 radicals');
+
+  for (const craftType of ['radical-wheel', 'flip-peek', 'magnet-sticker'] as const) {
     const partAIds = new Set(
       craftTasks
         .filter((t) => t.craftType === craftType && t.componentRole === 'part-a')

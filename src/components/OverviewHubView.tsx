@@ -1,15 +1,17 @@
 import React, { useMemo } from 'react';
 import {
+  ArrowLeft,
   ArrowRight,
-  Award,
   BookOpen,
   Camera,
   Check,
   CheckCircle2,
+  Clock,
   Compass,
+  Gamepad2,
+  History,
   Layers,
   ListChecks,
-  PenTool,
   Printer,
   Sparkles,
   Volume2,
@@ -41,6 +43,8 @@ import {
   pickRecommendedPrintableStory,
 } from '../utils/globalVocabEngine';
 import { HanziSvgGlyph } from './HanziSvgGlyph';
+import { LearnedHistoryPanel } from './LearnedHistoryPanel';
+import { buildLearnedCharHistory, summarizeLearnedHistory } from '../utils/learnedHistoryEngine';
 
 interface OverviewHubViewProps {
   subTab: OverviewSubTab;
@@ -54,6 +58,9 @@ interface OverviewHubViewProps {
   onPracticeChar: (char: string, radicalId: number) => void;
   onToggleRecognized: (char: string) => void;
   onMarkRecognized: (char: string) => void;
+  onReinforceChar: (char: string, source: 'story' | 'cosmic' | 'practice') => void;
+  onFlagNeedsReview: (char: string) => void;
+  onOpenStory: (storyId: string) => void;
   onSpeakText: (text: string) => void;
   onOpenScreener: () => void;
   onOpenPhotoRecognize: () => void;
@@ -73,6 +80,9 @@ export const OverviewHubView: React.FC<OverviewHubViewProps> = ({
   onPracticeChar,
   onToggleRecognized,
   onMarkRecognized,
+  onReinforceChar,
+  onFlagNeedsReview,
+  onOpenStory,
   onSpeakText,
   onOpenScreener,
   onOpenPhotoRecognize,
@@ -117,6 +127,11 @@ export const OverviewHubView: React.FC<OverviewHubViewProps> = ({
     [progress]
   );
 
+  const historySummary = useMemo(() => {
+    const items = buildLearnedCharHistory(DAILY_800_CHARACTERS, progress, stories);
+    return summarizeLearnedHistory(items, progress, stories);
+  }, [progress, stories]);
+
   const nextStoryRecipe = useMemo(
     () => planNextStoryRecipe(DAILY_800_CHARACTERS, progress, { targetCount: 5, stories }),
     [progress, stories]
@@ -127,6 +142,10 @@ export const OverviewHubView: React.FC<OverviewHubViewProps> = ({
     [stories, activeStoryId, progress]
   );
   const activePrintableStory = printableStoryRec.story;
+  const tonightStory = useMemo(
+    () => stories.find((s) => !s.settledAt) ?? activePrintableStory ?? stories[0] ?? null,
+    [stories, activePrintableStory]
+  );
 
   const methodBreakdown = useMemo(
     () => buildMethodVocabBreakdown(DAILY_800_CHARACTERS, progress, 3),
@@ -135,59 +154,192 @@ export const OverviewHubView: React.FC<OverviewHubViewProps> = ({
 
   return (
     <div className="space-y-6">
-      {/* Unified Header with Clean 2-Mode Switcher */}
+      {/* Unified Header with Clean 3-Mode Switcher */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-1">
         <div className="space-y-1">
           <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-slate-900">
             {subTab === 'roadmap'
               ? '幼升小结构识字 · 学习总览'
-              : '教学理念、发明专利与六大字理体系'}
+              : subTab === 'history'
+                ? '往期学过的字 · 复习回看档案'
+                : '教学理念、发明专利与六大字理体系'}
           </h1>
           <p className="text-sm text-slate-600">
             {subTab === 'roadmap'
-              ? '偏旁懂造字 → 800字按法学 → 语境真阅读 → 拼写固记忆，科学四步闭环一目了然'
-              : '系统依据发明专利 CN101441821A 与六大儿童识字教育科学理论构建，让每一次陪伴都有据可循'}
+              ? '偏旁懂造字 → 800字按法学 → 语境真阅读 → 拼字固记忆，科学四步闭环一目了然'
+              : subTab === 'history'
+                ? '按学习日期、往期绘本与艾宾浩斯记忆阶段回看学过的汉字，支持一键遮住拼音亲子抽查'
+                : '系统依据发明专利 CN101441821A 与六大儿童识字教育科学理论构建，让每一次陪伴都有据可循'}
           </p>
         </div>
 
-        <div
-          className="inline-flex items-center p-1 rounded-xl bg-slate-200/70 self-start sm:self-auto"
-          role="tablist"
-          aria-label="总览模式切换"
-        >
+        {subTab === 'pedagogy' ? (
           <button
             type="button"
-            role="tab"
-            aria-selected={subTab === 'roadmap'}
+            data-testid="pedagogy-back-to-overview-btn"
             onClick={() => onChangeSubTab('roadmap')}
-            className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              subTab === 'roadmap'
-                ? 'bg-white text-[#157A6E] shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-700 hover:border-[#157A6E] hover:text-[#157A6E] transition-colors self-start sm:self-auto whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Compass className="h-3.5 w-3.5" />
-            <span>今日学习路线</span>
+            <ArrowLeft className="h-4 w-4" />
+            <span>返回学习总览</span>
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={subTab === 'pedagogy'}
-            onClick={() => onChangeSubTab('pedagogy')}
-            className={`inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-              subTab === 'pedagogy'
-                ? 'bg-white text-[#157A6E] shadow-xs'
-                : 'text-slate-600 hover:text-slate-900'
-            }`}
+        ) : (
+          <div
+            className="inline-flex flex-wrap items-center p-1 rounded-xl bg-slate-200/70 self-start sm:self-auto"
+            role="tablist"
+            aria-label="总览模式切换"
           >
-            <Award className="h-3.5 w-3.5" />
-            <span>理念与专利体系</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={subTab === 'roadmap'}
+              data-testid="overview-subtab-roadmap"
+              onClick={() => onChangeSubTab('roadmap')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                subTab === 'roadmap'
+                  ? 'bg-white text-[#157A6E] shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Compass className="h-3.5 w-3.5" />
+              <span>今日学习路线</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={subTab === 'history'}
+              data-testid="overview-subtab-history"
+              onClick={() => onChangeSubTab('history')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                subTab === 'history'
+                  ? 'bg-white text-[#157A6E] shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <History className="h-3.5 w-3.5" />
+              <span>
+                往期学过的字
+                {historySummary.appLearnedCount > 0 && (
+                  <span className="ml-1 tabular-nums opacity-80">
+                    ({historySummary.appLearnedCount})
+                  </span>
+                )}
+              </span>
+            </button>
+          </div>
+        )}
       </div>
 
-      {subTab === 'roadmap' ? (
+      {subTab === 'history' ? (
+        <LearnedHistoryPanel
+          progress={progress}
+          stories={stories}
+          onSpeakText={onSpeakText}
+          onPracticeChar={onPracticeChar}
+          onReinforceChar={onReinforceChar}
+          onFlagNeedsReview={onFlagNeedsReview}
+          onOpenStory={onOpenStory}
+          onNavigateTab={onNavigateTab}
+          onOpenScreener={onOpenScreener}
+        />
+      ) : subTab === 'roadmap' ? (
         <div className="space-y-6">
+          {/* Tonight 10-Minute Actionable Learning Loop */}
+          <section
+            aria-label="今晚 10 分钟学习闭环"
+            data-testid="tonight-10min-loop"
+            className="rounded-2xl border border-teal-200 bg-white p-4 sm:p-5 shadow-xs space-y-3.5"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Clock className="h-4 w-4 text-[#157A6E]" />
+                <h2 className="text-sm sm:text-base font-bold text-slate-900">
+                  今晚 10 分钟亲子识字闭环
+                </h2>
+              </div>
+              <span className="text-xs text-slate-500">
+                不用挑菜单，每天按这 3 步陪读最省心
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {/* Step 1: 2 Min Warmup */}
+              <button
+                type="button"
+                data-testid="tonight-step-1-btn"
+                onClick={() =>
+                  memorySummary.totalDueReviewCount > 0
+                    ? onChangeSubTab('history')
+                    : onJumpToRadical(todayRadical.id, false)
+                }
+                className="group rounded-xl border border-amber-200/90 bg-[#FFFDF7] px-4 py-3 text-left hover:border-[#157A6E] transition-colors cursor-pointer flex items-center justify-between gap-3"
+              >
+                <div className="space-y-1 min-w-0">
+                  <div className="text-[11px] font-bold text-amber-800">
+                    ① 温故热身 · 2 分钟
+                  </div>
+                  <div className="text-sm font-bold text-slate-900 truncate">
+                    {memorySummary.totalDueReviewCount > 0
+                      ? `抽查 ${memorySummary.totalDueReviewCount} 个到期复习字`
+                      : `认 1 个偏旁「${todayRadical.symbol} ${todayRadical.name}」`}
+                  </div>
+                  <div className="text-[11px] text-slate-500 truncate">
+                    {memorySummary.totalDueReviewCount > 0
+                      ? '去往期档案快速过一遍卡壳字'
+                      : `${todayRadical.meaningTag} · 看图记住一串字`}
+                  </div>
+                </div>
+                <ArrowRight className="h-4 w-4 text-slate-400 group-hover:text-[#157A6E] shrink-0" />
+              </button>
+
+              {/* Step 2: 5 Min Story Reading */}
+              <button
+                type="button"
+                data-testid="tonight-step-2-btn"
+                onClick={() =>
+                  tonightStory
+                    ? onOpenStory(tonightStory.id)
+                    : onNavigateTab('reading', 'bedtime')
+                }
+                className="group rounded-xl border-2 border-[#157A6E]/40 bg-teal-50/45 px-4 py-3 text-left hover:border-[#157A6E] transition-colors cursor-pointer flex items-center justify-between gap-3"
+              >
+                <div className="space-y-1 min-w-0">
+                  <div className="text-[11px] font-bold text-[#157A6E]">
+                    ② 语境读绘本 · 5 分钟
+                  </div>
+                  <div className="text-sm font-bold text-slate-900 truncate">
+                    {tonightStory ? `读《${tonightStory.title}》` : '读 1 篇分级绘本'}
+                  </div>
+                  <div className="text-[11px] text-slate-600 truncate">
+                    指读 + 30秒换词抽查 + 一键结算
+                  </div>
+                </div>
+                <BookOpen className="h-4 w-4 text-[#157A6E] shrink-0" />
+              </button>
+
+              {/* Step 3: 3 Min Game Consolidation */}
+              <button
+                type="button"
+                data-testid="tonight-step-3-btn"
+                onClick={() => onNavigateTab('cosmic')}
+                className="group rounded-xl border border-slate-200 bg-slate-50/70 px-4 py-3 text-left hover:border-[#157A6E] hover:bg-white transition-colors cursor-pointer flex items-center justify-between gap-3"
+              >
+                <div className="space-y-1 min-w-0">
+                  <div className="text-[11px] font-bold text-slate-600">
+                    ③ 游戏收尾 · 3 分钟
+                  </div>
+                  <div className="text-sm font-bold text-slate-900 truncate">
+                    玩 1 局深海钓鱼 / 偏旁消消乐
+                  </div>
+                  <div className="text-[11px] text-slate-500 truncate">
+                    脱离图文听音辨字，开心收尾
+                  </div>
+                </div>
+                <Gamepad2 className="h-4 w-4 text-slate-400 group-hover:text-[#157A6E] shrink-0" />
+              </button>
+            </div>
+          </section>
+
           {/* 4-Stage Learning Loop KPI Strip */}
           <section
             aria-label="四步识字闭环进度"
@@ -237,10 +389,10 @@ export const OverviewHubView: React.FC<OverviewHubViewProps> = ({
                 tab: 'reading' as AppTab,
               },
               {
-                step: '04 · 动手拼规范写',
-                title: '拼写工坊',
-                metric: `${progress.builtWordChars.length} 拼 · ${progress.tracedChars.length} 描`,
-                sub: `18组字族魔方 (${ALL_WORD_BUILDER_CHARS.length}字) + 笔顺描红`,
+                step: '04 · 动手拼字游戏',
+                title: '拼字工坊',
+                metric: `已拼 ${progress.builtWordChars.length} / ${ALL_WORD_BUILDER_CHARS.length}`,
+                sub: '18组字族魔方 · 拼出新字记住一串字',
                 pct: Math.min(
                   100,
                   Math.round((progress.builtWordChars.length / ALL_WORD_BUILDER_CHARS.length) * 100)
@@ -566,11 +718,13 @@ export const OverviewHubView: React.FC<OverviewHubViewProps> = ({
                           </button>
                           <button
                             type="button"
-                            onClick={() => onPracticeChar(item.char, item.radicalId)}
+                            onClick={() =>
+                              onSpeakText(`${item.char}，${item.word}。${profile.focusTip}`)
+                            }
                             className="text-[11px] text-slate-500 hover:text-[#157A6E] inline-flex items-center gap-0.5 cursor-pointer"
                           >
-                            <PenTool className="h-3 w-3" />
-                            <span>描红</span>
+                            <Volume2 className="h-3 w-3" />
+                            <span>读一遍</span>
                           </button>
                         </div>
                       </div>
@@ -607,19 +761,23 @@ export const OverviewHubView: React.FC<OverviewHubViewProps> = ({
                   </button>
                   <button
                     type="button"
-                    onClick={onOpenPrintCheckIn}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-teal-700/30 bg-teal-50/70 px-3 py-2.5 text-xs font-semibold text-teal-800 hover:bg-teal-100/80 transition-colors cursor-pointer"
+                    onClick={() => onChangeSubTab('history')}
+                    data-testid="overview-shortcut-history-btn"
+                    className="sm:col-span-2 inline-flex items-center justify-between gap-2 rounded-xl border border-teal-200 bg-teal-50/45 px-3.5 py-2.5 text-xs font-semibold text-[#157A6E] hover:bg-teal-50 transition-colors cursor-pointer"
                   >
-                    <Printer className="h-4 w-4" />
-                    <span>800字与偏旁打卡海报</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <History className="h-4 w-4" />
+                      <span>查看往期学过的字（按日期 / 绘本 / 记忆阶段抽查）</span>
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5 shrink-0" />
                   </button>
                   <button
                     type="button"
-                    onClick={() => onChangeSubTab('pedagogy')}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 text-xs font-semibold text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
+                    onClick={onOpenPrintCheckIn}
+                    className="sm:col-span-2 inline-flex items-center justify-center gap-1.5 rounded-xl border border-teal-700/30 bg-teal-50/70 px-3 py-2.5 text-xs font-semibold text-teal-800 hover:bg-teal-100/80 transition-colors cursor-pointer"
                   >
-                    <Award className="h-4 w-4 text-[#157A6E]" />
-                    <span>查看专利与教育理论</span>
+                    <Printer className="h-4 w-4" />
+                    <span>800字与偏旁打卡海报</span>
                   </button>
                 </div>
               </section>

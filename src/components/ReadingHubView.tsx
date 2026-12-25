@@ -13,7 +13,6 @@ import type {
 import type { StorySettlementSummary } from '../utils/memoryEngine';
 import { BedtimeReadingView } from './BedtimeReadingView';
 import { ChantsView } from './ChantsView';
-import { ModuleTheoryCard } from './ModuleTheoryCard';
 import { RadicalReadingHubSubView } from './RadicalReadingHubSubView';
 
 interface ReadingHubViewProps {
@@ -154,7 +153,7 @@ export const ReadingHubView: React.FC<ReadingHubViewProps> = ({
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            睡前微阅读
+            趣味绘本 ({stories.length}篇)
           </button>
           <button
             type="button"
@@ -167,7 +166,7 @@ export const ReadingHubView: React.FC<ReadingHubViewProps> = ({
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            偏旁主题阅读
+            偏旁短文 (80篇)
           </button>
           <button
             type="button"
@@ -180,14 +179,9 @@ export const ReadingHubView: React.FC<ReadingHubViewProps> = ({
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            三字识字经
+            三字口诀
           </button>
         </div>
-      </div>
-
-      {/* Embedded Lightweight Science & Patent Strip */}
-      <div className="no-print">
-        <ModuleTheoryCard moduleKey="reading" onOpenPedagogyCenter={onOpenPedagogyCenter} />
       </div>
 
       {subTab === 'bedtime' && (

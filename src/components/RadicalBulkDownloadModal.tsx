@@ -4,8 +4,10 @@ import {
   CheckCircle2,
   Download,
   FileArchive,
+  FileText,
   Loader2,
   PackageCheck,
+  Printer,
   X,
 } from 'lucide-react';
 import type { LearningProgress } from '../types/literacy';
@@ -22,6 +24,7 @@ import {
   buildStandalonePrintDocument,
   collectActiveDocumentCss,
   serializeContainerWithEmbeddedImages,
+  triggerDirectPrint,
 } from '../utils/printHelper';
 import {
   buildAllRadicalsExportPlan,
@@ -34,6 +37,7 @@ import { makeIllustrationKey } from '../services/illustrationStore';
 import { RadicalCardFig1 } from './RadicalCardFig1';
 import { CharacterRowFig2, Fig2HeaderBanner } from './CharacterRowFig2';
 import { CheckInPosterSheets } from './CheckInPosterSheets';
+import { ConfusableRadicalsPrintPages } from './ConfusableRadicalsPanel';
 import {
   FlipPeekComponentPrintPage,
   MagnetStickerComponentPrintPage,
@@ -88,6 +92,8 @@ export const RadicalBulkDownloadModal: React.FC<RadicalBulkDownloadModalProps> =
   const [currentLabel, setCurrentLabel] = useState('');
   const [activeTask, setActiveTask] = useState<RadicalBulkBookletTask | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [quickPdfBusyId, setQuickPdfBusyId] = useState<string | null>(null);
+  const [quickPdfNotice, setQuickPdfNotice] = useState<string | null>(null);
   const [downloadMeta, setDownloadMeta] = useState<{
     blobUrl: string;
     filename: string;
@@ -178,7 +184,7 @@ export const RadicalBulkDownloadModal: React.FC<RadicalBulkDownloadModalProps> =
       // 3. Add README guide & DEFLATE-compress into a single ZIP file
       setActiveTask(null);
       setPhase('zipping');
-      setCurrentLabel('正在压缩打包全部 26 份高清 A4 打印文件（.zip）…');
+      setCurrentLabel(`正在压缩打包全部 ${plan.totalFiles} 份高清 A4 打印文件（.zip）…`);
       await waitForPaint();
 
       const now = new Date();
@@ -244,6 +250,28 @@ export const RadicalBulkDownloadModal: React.FC<RadicalBulkDownloadModalProps> =
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isOpen, onClose]);
+
+  const handleQuickVectorPdf = async (taskId: string) => {
+    const task = plan.tasks.find((t) => t.id === taskId);
+    if (!task || quickPdfBusyId) return;
+    setQuickPdfBusyId(taskId);
+    setQuickPdfNotice(null);
+    try {
+      setActiveTask(task);
+      await waitForPaint();
+      const container = stageRef.current;
+      if (!container) return;
+      const res = await triggerDirectPrint(container, { title: task.title });
+      setQuickPdfNotice(
+        res === 'blocked'
+          ? '当前预览框受沙盒限制无法直接弹起系统打印，请先解压上方 ZIP 后双击对应文件再选「另存为 PDF」。'
+          : `已打开「${task.label}」高清矢量打印框，在打印机栏选择「另存为 PDF」即可直接保存矢量 PDF。`
+      );
+    } finally {
+      setActiveTask(null);
+      setQuickPdfBusyId(null);
+    }
+  };
 
   if (!isOpen) return null;
 
@@ -362,6 +390,10 @@ export const RadicalBulkDownloadModal: React.FC<RadicalBulkDownloadModalProps> =
       );
     }
 
+    if (task.kind === 'confusable-pairs') {
+      return <ConfusableRadicalsPrintPages />;
+    }
+
     if (task.kind === 'single-lessons') {
       const ids = task.radicalIds ?? [];
       return (
@@ -436,6 +468,7 @@ export const RadicalBulkDownloadModal: React.FC<RadicalBulkDownloadModalProps> =
                   themeId="auto-animal"
                   material={material}
                   componentRole={componentRole}
+                  customImages={customImages}
                   pageIndex={pageIndex}
                   totalPages={totalPages}
                   batchLabel={batchLabel}
@@ -452,6 +485,7 @@ export const RadicalBulkDownloadModal: React.FC<RadicalBulkDownloadModalProps> =
                   radicalEntries={entries}
                   themeId="auto-animal"
                   material={material}
+                  customImages={customImages}
                   pageIndex={pageIndex}
                   totalPages={totalPages}
                   batchLabel={batchLabel}
@@ -559,11 +593,53 @@ export const RadicalBulkDownloadModal: React.FC<RadicalBulkDownloadModalProps> =
           <div className="rounded-xl border border-slate-200 bg-[#FAF9F6] p-3.5 space-y-1.5 text-xs text-slate-700">
             <div className="font-bold text-slate-900 mb-1">本次一键打包包含全部偏旁打印资料：</div>
             <div>1. 80 偏旁图解全集（图1彩图版，27 页 A4）</div>
-            <div>2. 80 偏旁寻宝打卡墙（2 页）+ 三字押韵识字经（晨读版）</div>
+            <div>2. 80 偏旁寻宝打卡墙（2 页）+ 三字押韵识字经 + 12 组易混偏旁对比表（2 页）</div>
             <div>3. 80 偏旁单课精讲套装（图1 + 图2 双色描红，分 4 册）</div>
             <div>
-              4. 80 偏旁全部手工教具 + {stemOptions.length} 组换偏旁转盘（每页 1 份 · 按 Epson L4266 纸材分 18 册）
+              4. 80 偏旁全部手工教具 + {stemOptions.length} 组换偏旁转盘（抽拉卡已同页 1 张 A4 合打 · 按 Epson L4266 纸材分{' '}
+              {plan.tasks.filter((t) => t.kind === 'craft-radical' || t.kind === 'craft-stem').length} 册）
             </div>
+          </div>
+
+          {/* Why HTML in bulk ZIP + Direct Save-as-Vector-PDF shortcuts */}
+          <div className="rounded-xl border border-teal-200/80 bg-teal-50/45 p-3 space-y-2">
+            <div className="flex items-start gap-2 text-[11.5px] text-teal-950 leading-relaxed">
+              <FileText className="h-4 w-4 text-[#157A6E] shrink-0 mt-0.5" />
+              <div>
+                <strong>为什么全套打包用高清 HTML？</strong>
+                全套超 600 页若在浏览器转纯位图 PDF 会达几百 MB 且易发糊；独立 HTML 保留 100% 矢量楷体与水彩原图，双击后按「打印 → 另存为 PDF」即可秒得清晰矢量 PDF。
+              </div>
+            </div>
+            {phase === 'done' && (
+              <div className="space-y-1.5 pt-1 border-t border-teal-200/60">
+                <div className="text-[11px] font-bold text-teal-900">
+                  常用分册一键直接打印 / 另存矢量 PDF：
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {[
+                    { id: 'fig1-catalog', label: '80偏旁图解全集' },
+                    { id: 'confusable-pairs', label: '易混偏旁对比表' },
+                    { id: 'checkin-poster', label: '打卡墙' },
+                    { id: 'chants', label: '三字识字经' },
+                  ].map((shortcut) => (
+                    <button
+                      key={shortcut.id}
+                      type="button"
+                      disabled={Boolean(quickPdfBusyId)}
+                      data-testid={`btn-quick-pdf-${shortcut.id}`}
+                      onClick={() => void handleQuickVectorPdf(shortcut.id)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-teal-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-teal-900 hover:bg-teal-50 disabled:opacity-50 cursor-pointer"
+                    >
+                      <Printer className="h-3 w-3 text-[#157A6E]" />
+                      <span>{quickPdfBusyId === shortcut.id ? '准备中…' : shortcut.label}</span>
+                    </button>
+                  ))}
+                </div>
+                {quickPdfNotice && (
+                  <p className="text-[11px] text-teal-800">{quickPdfNotice}</p>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Progress or Result */}

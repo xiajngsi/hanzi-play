@@ -143,7 +143,11 @@ export const EPSON_MATERIAL_ORDER: EpsonMaterialId[] = [
   'plain-80',
 ];
 
-export type CraftComponentRole = 'part-a' | 'part-b';
+export type CraftComponentRole = 'part-a' | 'part-b' | 'combined' | 'refill-strips';
+
+export function canCombineCraftOnSinglePage(craftType: RadicalCraftType): boolean {
+  return craftType === 'pull-strip';
+}
 
 export interface CraftComponentSpec {
   role: CraftComponentRole;
@@ -179,8 +183,8 @@ export const RADICAL_CRAFT_META: Record<RadicalCraftType, CraftTypeMeta> = {
     id: 'pull-strip',
     title: '偏旁识字抽拉卡',
     shortTitle: '偏旁抽拉卡',
-    subtitle: '拆成「变脸有洞底卡」+「变装部件长条」，拉条滑动同时切换角色装扮与汉字，洞里只露 1 格',
-    hardwareTip: '组件①与组件②按 1:1 毫米匹配：单洞 25×52mm（上变脸·下拼字）、长条格距 26mm 绝不串格',
+    subtitle: '「图解有洞底卡」+「极简拼字长条」默认同页 1 张 A4 1:1 合打省纸，也可按需拆 2 页印不同纸材',
+    hardwareTip: '142×114mm 底卡 + 176×36mm 长条可同页 1 张 A4 实寸合打（单洞 25×36mm，格距 26mm 绝不串格）',
     defaultMaterial: 'cardstock-250',
     recommendedMaterials: ['cardstock-250', 'cardstock-180', 'plain-80'],
     components: [
@@ -188,21 +192,21 @@ export const RADICAL_CRAFT_META: Record<RadicalCraftType, CraftTypeMeta> = {
         role: 'part-a',
         code: '组件 ①',
         name: '有洞偏旁底卡',
-        description: '固定偏旁 + 精确镂空「变脸+单字」双联动大洞口 + 左右穿条切缝',
-        dimensionSpec: '底卡 142×114mm · 变脸拼字洞 25×52mm · 穿缝高 56mm',
+        description: '左侧印偏旁象形来历水彩图，右侧固定偏旁紧贴紧凑镂空拼字窗与穿条切缝',
+        dimensionSpec: '底卡 142×114mm · 紧凑拼字洞 25×36mm · 穿缝高 40mm',
         defaultMaterial: 'cardstock-250',
         recommendedMaterials: ['cardstock-250', 'cardstock-180', 'plain-80'],
-        cutTip: '沿外虚线剪下底卡，再用美工刀挖空中间红色方洞并划开左右穿条红线',
+        cutTip: '沿外虚线剪下底卡，再用美工刀挖空右侧 25×36mm 红色方洞并划开左右穿条红线',
       },
       {
         role: 'part-b',
         code: '组件 ②',
-        name: '可拖动变装部件长条',
-        description: '每格印有「字义变装卡通头像 + 拼音部件」，拉动一格角色瞬间换装拼新字',
-        dimensionSpec: '长条 184×52mm · 每格 26mm（每拉 1 格严格只显 1 变装+1 字）',
-        defaultMaterial: 'cardstock-180',
-        recommendedMaterials: ['cardstock-180', 'plain-80', 'cardstock-250'],
-        cutTip: '沿虚线剪成长条（每页 A4 仅印 1 份完整长条），从底卡背面穿入切缝即可顺滑变脸拉动',
+        name: '可拖动拼字部件长条',
+        description: '每格极简排布「拼音 + 大号楷体部件 + 常用组词」，无花哨干扰，拉动顺滑挺括',
+        dimensionSpec: '长条 176×36mm · 每格 26mm（每拉 1 格严格只显 1 字）',
+        defaultMaterial: 'cardstock-250',
+        recommendedMaterials: ['cardstock-250', 'cardstock-180', 'plain-80'],
+        cutTip: '沿虚线剪成长条，从底卡背面穿入切缝即可顺滑抽拉拼字',
       },
     ],
   },
@@ -210,8 +214,8 @@ export const RADICAL_CRAFT_META: Record<RadicalCraftType, CraftTypeMeta> = {
     id: 'radical-wheel',
     title: '偏旁识字转盘',
     shortTitle: '偏旁转盘',
-    subtitle: '拆成「上层变脸有洞罩盘」+「下层变装花瓣转盘」，转动一格同时换角色造型与部件拼字',
-    hardwareTip: '两盘分开满版 1:1 打印（外径 182mm），中心 ⊕ 对齐穿两脚钉，洞口同步露出变装头像+部件',
+    subtitle: '拆成「上层图解有洞罩盘」+「下层双词花瓣底盘」，转动一格紧贴拼出新字与双组词',
+    hardwareTip: '两盘分开满版 1:1 打印（外径 182mm），中心 ⊕ 对齐穿两脚钉，洞口聚焦清晰楷体部件',
     defaultMaterial: 'cardstock-250',
     recommendedMaterials: ['cardstock-250', 'cardstock-180', 'plain-80'],
     components: [
@@ -219,17 +223,17 @@ export const RADICAL_CRAFT_META: Record<RadicalCraftType, CraftTypeMeta> = {
         role: 'part-a',
         code: '组件 ①',
         name: '上层有洞固定罩盘',
-        description: '印有固定偏旁、主题徽章与 1 个精确镂空「变脸+单字」联动画窗',
-        dimensionSpec: '罩盘直径 136mm · 洞心距 R=44mm · 变脸拼字窗 24×38mm',
+        description: '印有偏旁水彩意象、朱红固定偏旁与 1 个精准镂空楷体单字窗',
+        dimensionSpec: '罩盘直径 136mm · 洞心距 R=44mm · 拼字窗 24×34mm',
         defaultMaterial: 'cardstock-250',
         recommendedMaterials: ['cardstock-250', 'cardstock-180', 'plain-80'],
-        cutTip: '沿圆周虚线剪下，挖空红色虚线变脸单字窗，中心 ⊕ 扎孔',
+        cutTip: '沿圆周虚线剪下，挖空红色虚线单字窗，中心 ⊕ 扎孔',
       },
       {
         role: 'part-b',
         code: '组件 ②',
-        name: '下层变装花瓣旋转底盘',
-        description: '内圈 6 格自带「字义变装头像+部件」，外圈彩色花瓣印双注音组词与装扮名',
+        name: '下层花瓣旋转底盘',
+        description: '内圈 6 格清晰排布「拼音 + 楷体部件」，外圈柔和花瓣印双注音组词',
         dimensionSpec: '底盘直径 182mm · 轨距 R=44mm · 60°/格（与上洞严丝合缝）',
         defaultMaterial: 'cardstock-250',
         recommendedMaterials: ['cardstock-250', 'cardstock-180', 'plain-80'],
@@ -241,8 +245,8 @@ export const RADICAL_CRAFT_META: Record<RadicalCraftType, CraftTypeMeta> = {
     id: 'stem-wheel',
     title: '换偏旁识字转盘',
     shortTitle: '换偏旁转盘',
-    subtitle: '拆成「上层母字有洞罩盘」+「下层偏旁变装花瓣盘」，转动左洞换偏旁同步变装记形声字',
-    hardwareTip: '母字（如 工/青/包）固定在右，旋转下盘在左窗同时切换偏旁与字义变装造型',
+    subtitle: '拆成「上层母字有洞罩盘」+「下层偏旁花瓣底盘」，转动左窗换偏旁快速串记形声字家族',
+    hardwareTip: '母字（如 工/青/包）固定在右，旋转下盘在左窗切换朱红偏旁，对比形声字表义规律',
     defaultMaterial: 'cardstock-250',
     recommendedMaterials: ['cardstock-250', 'cardstock-180', 'plain-80'],
     components: [
@@ -250,21 +254,21 @@ export const RADICAL_CRAFT_META: Record<RadicalCraftType, CraftTypeMeta> = {
         role: 'part-a',
         code: '组件 ①',
         name: '上层母字有洞罩盘',
-        description: '印有固定声旁母字 + 左侧「变脸+偏旁」镂空联动画窗',
-        dimensionSpec: '罩盘直径 136mm · 左洞心距 R=44mm · 变脸偏旁窗 24×38mm',
+        description: '印有固定声旁母字 + 左侧朱红偏旁镂空拼字窗',
+        dimensionSpec: '罩盘直径 136mm · 左洞心距 R=44mm · 偏旁窗 24×34mm',
         defaultMaterial: 'cardstock-250',
         recommendedMaterials: ['cardstock-250', 'cardstock-180', 'plain-80'],
-        cutTip: '沿圆周剪下，挖空左侧红色虚线变脸偏旁洞口，中心 ⊕ 扎孔',
+        cutTip: '沿圆周剪下，挖空左侧红色虚线偏旁洞口，中心 ⊕ 扎孔',
       },
       {
         role: 'part-b',
         code: '组件 ②',
-        name: '下层偏旁变装花瓣盘',
-        description: '内圈 6 格印有「字义变装头像+偏旁」，外圈花瓣标双注音组词',
+        name: '下层偏旁花瓣底盘',
+        description: '内圈 6 格印有朱红偏旁与拼音，外圈花瓣标双注音组词',
         dimensionSpec: '底盘直径 182mm · 偏旁轨距 R=44mm · 60°/格',
         defaultMaterial: 'cardstock-250',
         recommendedMaterials: ['cardstock-250', 'cardstock-180', 'plain-80'],
-        cutTip: '沿花瓣剪下，中心 ⊕ 与组件①叠合穿一枚两脚钉即可旋转变脸',
+        cutTip: '沿花瓣剪下，中心 ⊕ 与组件①叠合穿一枚两脚钉即可旋转换偏旁',
       },
     ],
   },
@@ -272,16 +276,16 @@ export const RADICAL_CRAFT_META: Record<RadicalCraftType, CraftTypeMeta> = {
     id: 'flip-peek',
     title: '偏旁翻翻洞洞猜字板',
     shortTitle: '翻翻猜字板',
-    subtitle: '拆成「神秘面罩翻门盖板」+「变装揭晓答案底板」，掀开神秘面罩瞬间揭晓变装与大字',
-    hardwareTip: '上层 180g 轻卡印神秘 ? 面罩翻门，下层 250g 厚卡印字义变装角色与大字，1:1 坐标对齐',
+    subtitle: '拆成「上层猜字线索翻门」+「下层楷体揭晓底板」，看偏旁线索先猜字再翻门核对',
+    hardwareTip: '上层 180g 轻卡印偏旁拼字算式与字义线索，下层 250g 厚卡印大楷体答案与组词，1:1 坐标对齐',
     defaultMaterial: 'cardstock-180',
     recommendedMaterials: ['cardstock-180', 'cardstock-250', 'plain-80'],
     components: [
       {
         role: 'part-a',
         code: '组件 ①',
-        name: '上层神秘面罩翻门盖板',
-        description: '印有戴着「?」神秘面罩的卡通角色与拼字线索，剪开三边成小门',
+        name: '上层线索翻门盖板',
+        description: '印有朱红偏旁 + 部件拼字算式与字义小线索，剪开三边成可掀小门',
         dimensionSpec: '整板 180×226mm · 6 扇翻门各 86×68mm + 顶部 14mm 贴合条',
         defaultMaterial: 'cardstock-180',
         recommendedMaterials: ['cardstock-180', 'plain-80', 'cardstock-250'],
@@ -290,12 +294,12 @@ export const RADICAL_CRAFT_META: Record<RadicalCraftType, CraftTypeMeta> = {
       {
         role: 'part-b',
         code: '组件 ②',
-        name: '下层变装揭晓答案底板',
-        description: '与上层 6 扇翻门严格坐标对齐，掀门摘下面罩揭晓对应字义变装与大字',
+        name: '下层楷体答案底板',
+        description: '与上层 6 扇翻门严格坐标对齐，掀开小门呈现大号楷体汉字、注音、双组词与口诀',
         dimensionSpec: '整板 180×226mm · 6 格答案区各 86×68mm（1:1 对齐）',
         defaultMaterial: 'cardstock-250',
         recommendedMaterials: ['cardstock-250', 'cardstock-180', 'plain-80'],
-        cutTip: '沿外边框裁齐，将组件①顶部白色粘合区涂胶贴紧即可完成翻翻变装书',
+        cutTip: '沿外边框裁齐，将组件①顶部白色粘合区涂胶贴紧即可完成翻翻书',
       },
     ],
   },
@@ -303,16 +307,16 @@ export const RADICAL_CRAFT_META: Record<RadicalCraftType, CraftTypeMeta> = {
     id: 'magnet-sticker',
     title: '冰箱磁贴 / 不干胶拼字套装',
     shortTitle: '磁贴与拼字板',
-    subtitle: '拆成「变身拼字舞台底板」+「带变装头像的软磁/贴纸字块」，放进凹槽角色立刻变装拼新字',
-    hardwareTip: '底板用 250g 白卡摆桌面或贴冰箱，每块软磁/贴纸字块自带字义变装头像，拼字即换装',
+    subtitle: '拆成「蒙氏拼字底板」+「朱红偏旁与墨色部件磁贴字块」，放进凹槽动手组合新字',
+    hardwareTip: '底板用 250g 白卡摆桌面或贴冰箱，软磁/贴纸字块色码清晰（偏旁朱红、部件墨黑）专注识字',
     defaultMaterial: 'magnetic-sheet',
     recommendedMaterials: ['magnetic-sheet', 'sticker-matte', 'cardstock-250'],
     components: [
       {
         role: 'part-a',
         code: '组件 ①',
-        name: '变身拼字舞台底板',
-        description: '带 [偏旁槽]+[变装部件槽]=[变身新字舞台] 凹槽与 6 组亲子听写任务栏',
+        name: '蒙氏拼字任务底板',
+        description: '带 [朱红偏旁槽] + [墨色部件槽] = [拼字展示区] 凹槽与 6 组亲子听写打卡栏',
         dimensionSpec: '整板 182×228mm · 拼字凹槽 44×44mm',
         defaultMaterial: 'cardstock-250',
         recommendedMaterials: ['cardstock-250', 'cardstock-180', 'plain-80'],
@@ -321,12 +325,12 @@ export const RADICAL_CRAFT_META: Record<RadicalCraftType, CraftTypeMeta> = {
       {
         role: 'part-b',
         code: '组件 ②',
-        name: '可移动变装磁贴/贴纸字块',
-        description: '朱红偏旁块 × 4 + 带字义变装卡通头像的部件块 × 8 + 奖励星贴',
+        name: '可移动磁贴/贴纸字块',
+        description: '朱红偏旁块 × 4 + 墨色楷体部件块 × 8 + 贴纸奖励星',
         dimensionSpec: '每块字卡 40×40mm（精准放进组件① 44mm 凹槽）',
         defaultMaterial: 'magnetic-sheet',
         recommendedMaterials: ['magnetic-sheet', 'sticker-matte', 'cardstock-250'],
-        cutTip: 'A4 软磁片每次只放 1 张打印，晾干 2 分钟后沿虚线剪下即可吸冰箱变装拼字',
+        cutTip: 'A4 软磁片每次只放 1 张打印，晾干 2 分钟后沿虚线剪下即可吸冰箱拼字',
       },
     ],
   },
@@ -532,6 +536,7 @@ export function buildRadicalCraftEntries(
   options: {
     maxCount?: number;
     prioritizeUnknown?: boolean;
+    selectedChars?: string[];
     todayKey?: string;
   } = {}
 ): CraftComboEntry[] {
@@ -585,6 +590,21 @@ export function buildRadicalCraftEntries(
     });
   }
 
+  // If parent explicitly selected specific characters for this craft, honor their exact pick order first
+  if (options.selectedChars && options.selectedChars.length > 0) {
+    const byChar = new Map(entries.map((e) => [e.char, e]));
+    const picked: CraftComboEntry[] = [];
+    for (const ch of options.selectedChars) {
+      const hit = byChar.get(ch);
+      if (hit && !picked.some((p) => p.char === hit.char)) {
+        picked.push(hit);
+      }
+    }
+    if (picked.length > 0) {
+      return picked.slice(0, maxCount);
+    }
+  }
+
   if (prioritizeUnknown) {
     const unknown = entries.filter((e) => !e.isKnown);
     const known = entries.filter((e) => e.isKnown);
@@ -592,6 +612,88 @@ export function buildRadicalCraftEntries(
   }
 
   return entries.slice(0, maxCount);
+}
+
+export interface PullStripRefillRow {
+  stripIndex: number;
+  radical: RadicalItem;
+  stripTitle: string;
+  entries: CraftComboEntry[];
+}
+
+/**
+ * Packs up to `maxStrips` (default 4) distinct 176×36mm pull-strips onto ONE A4 refill sheet!
+ * 1) First chunks ALL available characters of the active radical into 6-char strips (so big
+ *    radicals like 氵/木/口/扌 automatically yield 2–3 replacement strips for the SAME base card).
+ * 2) If fewer than `maxStrips` strips were produced and `fillWithRelatedRadicals` is true,
+ *    tops up the remaining A4 slots with high-frequency radicals that still have unlearned chars,
+ *    ensuring zero wasted cardstock on the A4 sheet.
+ */
+export function buildPullStripRefillStrips(
+  primaryRadical: RadicalItem,
+  progress: Pick<
+    LearningProgress,
+    'recognizedChars' | 'charMemory' | 'completedStoryCount' | 'mistakeChars'
+  >,
+  options: {
+    maxStrips?: number;
+    prioritizeUnknown?: boolean;
+    selectedChars?: string[];
+    fillWithRelatedRadicals?: boolean;
+  } = {}
+): PullStripRefillRow[] {
+  const maxStrips = Math.max(1, Math.min(5, options.maxStrips ?? 4));
+  const prioritizeUnknown = options.prioritizeUnknown ?? true;
+  const fillWithRelatedRadicals = options.fillWithRelatedRadicals ?? true;
+
+  const allPrimary = buildRadicalCraftEntries(primaryRadical, progress, {
+    maxCount: 30,
+    prioritizeUnknown,
+  });
+
+  // If parent manually picked chars, put those as Strip #1 and remaining chars as Strip #2+
+  let orderedPrimary = allPrimary;
+  if (options.selectedChars && options.selectedChars.length > 0) {
+    const pickedSet = new Set(options.selectedChars);
+    const first = options.selectedChars
+      .map((ch) => allPrimary.find((e) => e.char === ch))
+      .filter((e): e is CraftComboEntry => Boolean(e));
+    const rest = allPrimary.filter((e) => !pickedSet.has(e.char));
+    orderedPrimary = [...first, ...rest];
+  }
+
+  const rows: PullStripRefillRow[] = [];
+  for (let i = 0; i < orderedPrimary.length && rows.length < maxStrips; i += 6) {
+    const chunk = orderedPrimary.slice(i, i + 6);
+    if (chunk.length < 3 && rows.length > 0) break;
+    const batchNum = rows.length + 1;
+    rows.push({
+      stripIndex: rows.length + 1,
+      radical: primaryRadical,
+      stripTitle: `${primaryRadical.name}（${primaryRadical.symbol}）· 替换条 #${batchNum}`,
+      entries: chunk,
+    });
+  }
+
+  if (fillWithRelatedRadicals && rows.length < maxStrips) {
+    const candidates = getFeaturedCraftRadicals().filter((r) => r.id !== primaryRadical.id);
+    for (const cand of candidates) {
+      if (rows.length >= maxStrips) break;
+      const entries = buildRadicalCraftEntries(cand, progress, {
+        maxCount: 6,
+        prioritizeUnknown,
+      });
+      if (entries.length < 4) continue;
+      rows.push({
+        stripIndex: rows.length + 1,
+        radical: cand,
+        stripTitle: `${cand.name}（${cand.symbol}）· 扩展替换条`,
+        entries,
+      });
+    }
+  }
+
+  return rows;
 }
 
 export interface StemWheelPetal {
@@ -726,6 +828,12 @@ export interface CraftPrintQueueItem {
   includePartA: boolean;
   /** Whether to print Component B (defaults to true) */
   includePartB: boolean;
+  /** When true (default for pull-strip) and both parts share the same paper, print Component ① + ② on ONE 1:1 A4 sheet */
+  combineOnSinglePage?: boolean;
+  /** When true (pull-strip only), print 4× 176×36mm refill sliding strips on ONE A4 page */
+  refillStripsMode?: boolean;
+  /** Optional parent-selected up to 6 custom chars for pull-strip */
+  selectedChars?: string[];
   /** Whether to prioritize child's unlearned chars from global vocab */
   prioritizeUnknown: boolean;
 }
@@ -745,6 +853,7 @@ export interface CraftPrintPageSpec {
   subtitle: string;
   radicalId: number;
   stemId?: string;
+  selectedChars?: string[];
   prioritizeUnknown: boolean;
 }
 
@@ -769,10 +878,14 @@ export function createDefaultCraftQueueItem(
     partBMaterialId?: EpsonMaterialId;
     includePartA?: boolean;
     includePartB?: boolean;
+    combineOnSinglePage?: boolean;
+    refillStripsMode?: boolean;
+    selectedChars?: string[];
     prioritizeUnknown?: boolean;
   } = {}
 ): CraftPrintQueueItem {
   const [compA, compB] = RADICAL_CRAFT_META[craftType].components;
+  const supportsCombine = canCombineCraftOnSinglePage(craftType);
   return {
     id: options.id ?? `${craftType}-${options.stemId ?? radicalId}-${Date.now()}`,
     craftType,
@@ -783,6 +896,9 @@ export function createDefaultCraftQueueItem(
     partBMaterialId: options.partBMaterialId ?? compB.defaultMaterial,
     includePartA: options.includePartA ?? true,
     includePartB: options.includePartB ?? true,
+    combineOnSinglePage: options.combineOnSinglePage ?? supportsCombine,
+    refillStripsMode: options.refillStripsMode ?? false,
+    selectedChars: options.selectedChars,
     prioritizeUnknown: options.prioritizeUnknown ?? true,
   };
 }
@@ -804,6 +920,55 @@ export function planEpsonPrintBatches(queue: CraftPrintQueueItem[]): EpsonPrintB
         ? `换偏旁转盘（母字：${item.stemId === 'stem-gong' ? '工' : WORD_BUILDER_FAMILIES.find((f) => f.id === item.stemId)?.stem ?? '青'}）`
         : `${rad.symbol} ${rad.name} · ${craftMeta.shortTitle}`;
 
+    // Multi-strip refill mode: 1 A4 page packed with 4× 176×36mm sliding replacement strips!
+    if (item.craftType === 'pull-strip' && item.refillStripsMode) {
+      expandedPages.push({
+        pageId: `${item.id}-refill-strips`,
+        queueItemId: item.id,
+        craftType: 'pull-strip',
+        themeId: item.themeId ?? 'auto-animal',
+        componentRole: 'refill-strips',
+        componentCode: '替换拉条包',
+        componentName: '1 页 4 条替换拼字拉条',
+        dimensionSpec: '4 × 176×36mm（每条 6 字 · 共 24 字不重切底卡）',
+        materialId: item.partBMaterialId,
+        title: `${rad.symbol} ${rad.name} · 替换抽拉长条（1 页 4 条省纸装）`,
+        subtitle: '沿虚线分别剪下 4 条 176×36mm 长条，可直接插入已有底卡反复替换拓展识字量',
+        radicalId: item.radicalId,
+        selectedChars: item.selectedChars,
+        prioritizeUnknown: item.prioritizeUnknown,
+      });
+      continue;
+    }
+
+    const shouldCombine =
+      canCombineCraftOnSinglePage(item.craftType) &&
+      item.includePartA &&
+      item.includePartB &&
+      (item.combineOnSinglePage ?? true) &&
+      item.partAMaterialId === item.partBMaterialId;
+
+    if (shouldCombine) {
+      expandedPages.push({
+        pageId: `${item.id}-combined`,
+        queueItemId: item.id,
+        craftType: item.craftType,
+        themeId: item.themeId ?? 'auto-animal',
+        componentRole: 'combined',
+        componentCode: '组件 ①+②',
+        componentName: '底卡 + 抽拉条同页合打',
+        dimensionSpec: '底卡 142×114mm + 抽拉条 176×36mm（1:1 实寸同页）',
+        materialId: item.partAMaterialId,
+        title: `${labelBase} · 组件 ①+② 同页合打`,
+        subtitle: '同一张 A4 实寸印齐底卡与抽拉条，分别沿虚线剪下并挖空 25×36mm 方洞即可穿条拼字',
+        radicalId: item.radicalId,
+        stemId: item.stemId,
+        selectedChars: item.selectedChars,
+        prioritizeUnknown: item.prioritizeUnknown,
+      });
+      continue;
+    }
+
     if (item.includePartA) {
       expandedPages.push({
         pageId: `${item.id}-part-a`,
@@ -819,6 +984,7 @@ export function planEpsonPrintBatches(queue: CraftPrintQueueItem[]): EpsonPrintB
         subtitle: compA.cutTip,
         radicalId: item.radicalId,
         stemId: item.stemId,
+        selectedChars: item.selectedChars,
         prioritizeUnknown: item.prioritizeUnknown,
       });
     }
@@ -838,6 +1004,7 @@ export function planEpsonPrintBatches(queue: CraftPrintQueueItem[]): EpsonPrintB
         subtitle: compB.cutTip,
         radicalId: item.radicalId,
         stemId: item.stemId,
+        selectedChars: item.selectedChars,
         prioritizeUnknown: item.prioritizeUnknown,
       });
     }

@@ -43,6 +43,7 @@ interface BedtimeStoryPrintSheetProps {
   gameMode?: StoryPrintGameMode;
   selectedGames?: StoryQuizGameId[];
   gameSeed?: number;
+  includeTracing?: boolean;
 }
 
 interface PrintCharEntry {
@@ -106,7 +107,8 @@ const TraceBox: React.FC<{
 const PrintPictographRow: React.FC<{
   entry: PrintCharEntry;
   gridStyle: 'tianzige' | 'mizige';
-}> = ({ entry, gridStyle }) => {
+  includeTracing?: boolean;
+}> = ({ entry, gridStyle, includeTracing = false }) => {
   const { guide, pictographUrl } = entry;
   const memoryLine = getConciseMemoryLine(guide);
 
@@ -168,8 +170,8 @@ const PrintPictographRow: React.FC<{
         </div>
       </div>
 
-      {/* Explicit Stroke Order Sequence & Step-by-Step Diagrams for Every Character */}
-      <StrokeOrderStrip char={entry.char} printMode={true} compact={true} />
+      {/* Optional Stroke Order Sequence (only shown when parent opts in) */}
+      {includeTracing && <StrokeOrderStrip char={entry.char} printMode={true} compact={true} />}
     </div>
   );
 };
@@ -286,6 +288,7 @@ export const BedtimeStoryPrintSheet: React.FC<BedtimeStoryPrintSheetProps> = ({
   gameMode = 'smart',
   selectedGames,
   gameSeed = 0,
+  includeTracing = false,
 }) => {
   const themeLabel = STORY_THEME_META[story.theme]?.label ?? '睡前微阅读';
 
@@ -342,8 +345,8 @@ export const BedtimeStoryPrintSheet: React.FC<BedtimeStoryPrintSheetProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [story.id, charsKey]);
 
-  const isTraceMode = layout === 'read-and-trace';
-  const modeTitle = isTraceMode ? '大字描红版' : '大字绘本版';
+  const isTraceMode = includeTracing || layout === 'read-and-trace';
+  const modeTitle = isTraceMode ? '附描红版' : '纯认读绘本版';
   const issuePrefix = typeof story.issueNumber === 'number' ? `第 ${story.issueNumber} 篇 · ` : '';
   const storyCharSizeClass = visualLines >= 7 || isTraceMode ? 'text-[24px]' : 'text-[26px]';
 
@@ -405,7 +408,7 @@ export const BedtimeStoryPrintSheet: React.FC<BedtimeStoryPrintSheetProps> = ({
                     <StorySceneArtwork
                       theme={story.theme}
                       title={story.title}
-                      imageUrl={imageUrl}
+                      imageUrl={imageUrl || story.defaultImageUrl}
                       printMode={true}
                       printHero={true}
                     />
@@ -482,7 +485,7 @@ export const BedtimeStoryPrintSheet: React.FC<BedtimeStoryPrintSheetProps> = ({
                     <span className="font-normal text-xs text-slate-500">
                       {isTraceMode
                         ? `${gridStyle === 'mizige' ? '米字格' : '田字格'}大字描红 · 附笔顺`
-                        : '看图认字 · 附笔画顺序'}
+                        : '看图认字 · 认读为主'}
                     </span>
                   </div>
 
@@ -554,6 +557,7 @@ export const BedtimeStoryPrintSheet: React.FC<BedtimeStoryPrintSheetProps> = ({
                           key={entry.char}
                           entry={entry}
                           gridStyle={gridStyle}
+                          includeTracing={includeTracing}
                         />
                       )
                     )}

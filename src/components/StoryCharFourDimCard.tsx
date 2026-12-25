@@ -1,10 +1,12 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
   BookOpen,
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
+  ChevronUp,
   Loader2,
   PenTool,
   RefreshCw,
@@ -60,6 +62,8 @@ export const StoryCharPictographRow: React.FC<StoryCharPictographRowProps> = ({
   onRegeneratePictograph,
   currentRadicalId,
 }) => {
+  const [showStrokeOrder, setShowStrokeOrder] = useState(false);
+
   const guide = useMemo(
     () =>
       buildStoryCharFourDimGuide(char, {
@@ -196,13 +200,13 @@ export const StoryCharPictographRow: React.FC<StoryCharPictographRowProps> = ({
           </div>
         </div>
 
-        {/* Right: Compact Learning Actions */}
+        {/* Right: Compact Recognition-First Actions */}
         <div className="no-print flex flex-wrap md:flex-col items-center md:items-end justify-end gap-1.5 shrink-0 pt-2 md:pt-0 border-t md:border-t-0 border-amber-100">
           <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => onToggleRecognized(guide.char)}
-              className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 isRecognized
                   ? 'bg-emerald-600 text-white hover:bg-emerald-700'
                   : 'border border-emerald-300 bg-white text-emerald-800 hover:bg-emerald-50'
@@ -212,18 +216,24 @@ export const StoryCharPictographRow: React.FC<StoryCharPictographRowProps> = ({
               <span>{isRecognized ? '已认识' : '标为已认识'}</span>
             </button>
 
-            {onPracticeChar && (
-              <button
-                type="button"
-                onClick={() =>
-                  onPracticeChar(guide.char, guide.shape.radicalId ?? currentRadicalId ?? 1)
-                }
-                className="inline-flex items-center gap-1 rounded-lg bg-[#157A6E] px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#0F5E55] whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <PenTool className="h-3 w-3" />
-                <span>描红</span>
-              </button>
-            )}
+            <button
+              type="button"
+              aria-expanded={showStrokeOrder}
+              data-testid={`toggle-stroke-${guide.char}`}
+              onClick={() => setShowStrokeOrder((prev) => !prev)}
+              className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                showStrokeOrder
+                  ? 'border-teal-300 bg-teal-50 text-teal-800'
+                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+              }`}
+            >
+              <span>{showStrokeOrder ? '收起笔顺' : '看笔顺'}</span>
+              {showStrokeOrder ? (
+                <ChevronUp className="h-3 w-3" />
+              ) : (
+                <ChevronDown className="h-3 w-3" />
+              )}
+            </button>
           </div>
 
           <div className="flex items-center gap-2">
@@ -257,8 +267,29 @@ export const StoryCharPictographRow: React.FC<StoryCharPictographRowProps> = ({
         </div>
       </div>
 
-      {/* Progressive Step-by-Step Stroke Order Bar */}
-      <StrokeOrderStrip char={guide.char} interactive={true} />
+      {/* Optional Collapsible Stroke-Order & Tracing Drawer (hidden by default) */}
+      {showStrokeOrder && (
+        <div
+          className="pt-2 border-t border-amber-100/90 space-y-2"
+          data-testid={`stroke-drawer-${guide.char}`}
+        >
+          <StrokeOrderStrip char={guide.char} interactive={true} />
+          {onPracticeChar && (
+            <div className="no-print flex justify-end">
+              <button
+                type="button"
+                onClick={() =>
+                  onPracticeChar(guide.char, guide.shape.radicalId ?? currentRadicalId ?? 1)
+                }
+                className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:border-[#157A6E] hover:text-[#157A6E] transition-colors cursor-pointer"
+              >
+                <PenTool className="h-3 w-3" />
+                <span>去描红台练习（选修）</span>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };

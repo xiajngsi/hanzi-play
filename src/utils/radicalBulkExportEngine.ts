@@ -12,6 +12,7 @@ export type RadicalBulkBookletKind =
   | 'fig1-catalog'
   | 'checkin-poster'
   | 'chants'
+  | 'confusable-pairs'
   | 'single-lessons'
   | 'craft-radical'
   | 'craft-stem';
@@ -95,7 +96,18 @@ export function buildAllRadicalsExportPlan(
     estimatedPages: chantPageCount,
   });
 
-  // 4. All 80 Single-Radical Kits (Fig-1 + Fig-2 stroke-order rows), chunked 20 per booklet
+  // 4. Confusable Radical Pairs Comparison Sheet (2 pages A4)
+  tasks.push({
+    id: 'confusable-pairs',
+    kind: 'confusable-pairs',
+    zipPath: '04-易混偏旁对比辨析速查表（2页）.html',
+    title: '字趣启蒙-12组易混偏旁对比辨析速查表',
+    label: '易混偏旁对比辨析表（12组）',
+    paperNote: '120–180g 哑光纸或普通 A4 纸 · 建议塑封贴书桌前',
+    estimatedPages: 2,
+  });
+
+  // 5. All 80 Single-Radical Kits (Fig-1 + Fig-2 stroke-order rows), chunked 20 per booklet
   const lessonChunkSize = 20;
   for (let start = 0; start < totalRadicals; start += lessonChunkSize) {
     const slice = radicals.slice(start, start + lessonChunkSize);
@@ -104,7 +116,7 @@ export function buildAllRadicalsExportPlan(
     tasks.push({
       id: `single-lessons-${fromNum}-${toNum}`,
       kind: 'single-lessons',
-      zipPath: `04-80偏旁单课精讲套装（图1加图2描红）/第${fromNum}-${toNum}课-偏旁图解与双色描红.html`,
+      zipPath: `05-80偏旁单课精讲套装（图1加图2描红）/第${fromNum}-${toNum}课-偏旁图解与双色描红.html`,
       title: `字趣启蒙-偏旁单课精讲第${fromNum}-${toNum}课`,
       label: `偏旁单课套装 第${fromNum}-${toNum}课`,
       paperNote: '普通 A4 打印纸（80–100g）· 1课1套图1+图2双色描红',
@@ -113,13 +125,36 @@ export function buildAllRadicalsExportPlan(
     });
   }
 
-  // 5. All 80 Radicals Craft Toys (4 radical craft types × 2 physical components, 1 copy per A4)
+  // 6. All 80 Radicals Craft Toys (4 radical craft types × 2 physical components, 1 copy per A4)
   // Chunked 40 per HTML file so browser print preview stays snappy and each file maps to 1 Epson paper stock
   const craftChunkSize = 40;
   let craftSeq = 1;
 
   for (const craftType of RADICAL_CRAFT_BULK_TYPES) {
     const meta = RADICAL_CRAFT_META[craftType];
+    if (craftType === 'pull-strip') {
+      const material = EPSON_L4266_MATERIALS[meta.defaultMaterial];
+      for (let start = 0; start < totalRadicals; start += craftChunkSize) {
+        const slice = radicals.slice(start, start + craftChunkSize);
+        const fromNum = pad2(start + 1);
+        const toNum = pad2(start + slice.length);
+        const seqStr = pad2(craftSeq++);
+        tasks.push({
+          id: `craft-pull-strip-combined-${fromNum}-${toNum}`,
+          kind: 'craft-radical',
+          zipPath: `06-80偏旁手工教具全套（每页1份·按Epson纸材分册）/${seqStr}-${meta.shortTitle}-底卡与抽拉条同页合打（${material.shortName}·第${fromNum}-${toNum}课）.html`,
+          title: `字趣启蒙-${meta.shortTitle}-底卡与抽拉条同页合打-第${fromNum}-${toNum}课`,
+          label: `${meta.shortTitle} · 底卡+抽拉条同页合打（第${fromNum}-${toNum}课）`,
+          paperNote: `Epson L4266：${material.shortName} · 100% 实际大小 · 每页 1 套完整抽拉卡`,
+          estimatedPages: slice.length,
+          radicalIds: slice.map((r) => r.id),
+          craftType,
+          componentRole: 'combined',
+          materialId: meta.defaultMaterial,
+        });
+      }
+      continue;
+    }
     for (const comp of meta.components) {
       const material = EPSON_L4266_MATERIALS[comp.defaultMaterial];
       for (let start = 0; start < totalRadicals; start += craftChunkSize) {
@@ -131,7 +166,7 @@ export function buildAllRadicalsExportPlan(
         tasks.push({
           id: `craft-${craftType}-${comp.role}-${fromNum}-${toNum}`,
           kind: 'craft-radical',
-          zipPath: `05-80偏旁手工教具全套（每页1份·按Epson纸材分册）/${seqStr}-${meta.shortTitle}-${safeCompName}（${material.shortName}·第${fromNum}-${toNum}课）.html`,
+          zipPath: `06-80偏旁手工教具全套（每页1份·按Epson纸材分册）/${seqStr}-${meta.shortTitle}-${safeCompName}（${material.shortName}·第${fromNum}-${toNum}课）.html`,
           title: `字趣启蒙-${meta.shortTitle}-${safeCompName}-第${fromNum}-${toNum}课`,
           label: `${meta.shortTitle} · ${comp.name}（第${fromNum}-${toNum}课）`,
           paperNote: `Epson L4266：${material.shortName} · 100% 实际大小 · 每页 1 份`,
@@ -145,7 +180,7 @@ export function buildAllRadicalsExportPlan(
     }
   }
 
-  // 6. Stem-Wheel Craft Toys (All mother-character word families × 2 physical components)
+  // 7. Stem-Wheel Craft Toys (All mother-character word families × 2 physical components)
   if (stemFamilyCount > 0) {
     const stemMeta = RADICAL_CRAFT_META['stem-wheel'];
     for (const comp of stemMeta.components) {
@@ -155,7 +190,7 @@ export function buildAllRadicalsExportPlan(
       tasks.push({
         id: `craft-stem-wheel-${comp.role}`,
         kind: 'craft-stem',
-        zipPath: `05-80偏旁手工教具全套（每页1份·按Epson纸材分册）/${seqStr}-${stemMeta.shortTitle}-${safeCompName}（${material.shortName}·全部${stemFamilyCount}组字族）.html`,
+        zipPath: `06-80偏旁手工教具全套（每页1份·按Epson纸材分册）/${seqStr}-${stemMeta.shortTitle}-${safeCompName}（${material.shortName}·全部${stemFamilyCount}组字族）.html`,
         title: `字趣启蒙-${stemMeta.shortTitle}-${safeCompName}-全部${stemFamilyCount}组字族`,
         label: `${stemMeta.shortTitle} · ${comp.name}（${stemFamilyCount}组字族）`,
         paperNote: `Epson L4266：${material.shortName} · 100% 实际大小 · 每页 1 份`,

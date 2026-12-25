@@ -173,7 +173,10 @@ export const PrintStudioModal: React.FC<PrintStudioModalProps> = ({
     () => stories.find((s) => s.id === config.storyId) ?? stories[0],
     [stories, config.storyId]
   );
-  const storyPrintLayout: StoryPrintLayout = config.storyPrintLayout ?? 'storybook';
+  const includeTracing = Boolean(config.includeTracing);
+  const storyPrintLayout: StoryPrintLayout = includeTracing
+    ? 'read-and-trace'
+    : (config.storyPrintLayout ?? 'storybook');
   const storyPrintGameMode: StoryPrintGameMode = config.storyPrintGameMode ?? 'smart';
   const storyPrintSelectedGames: StoryQuizGameId[] = config.storyPrintSelectedGames ?? [
     'match',
@@ -306,8 +309,12 @@ export const PrintStudioModal: React.FC<PrintStudioModalProps> = ({
         return '字趣启蒙-80偏旁图解全集';
       case 'daily-300':
         return config.dailyTheme === 'unknown'
-          ? '字趣启蒙-专属生字描红本'
-          : '字趣启蒙-日常800字描红字帖';
+          ? includeTracing
+            ? '字趣启蒙-专属生字描红本'
+            : '字趣启蒙-专属生字识字卡'
+          : includeTracing
+            ? '字趣启蒙-日常800字描红字帖'
+            : '字趣启蒙-日常800字识字卡';
       case 'checkin-posters':
         return checkInPack === 'radicals-80'
           ? '字趣启蒙-80偏旁寻宝打卡墙'
@@ -533,7 +540,7 @@ export const PrintStudioModal: React.FC<PrintStudioModalProps> = ({
                 { id: 'checkin-posters', label: '打卡海报(800字/80偏旁)' },
                 { id: 'single-radical', label: '单偏旁套装' },
                 { id: 'all-radicals', label: '80偏旁全集' },
-                { id: 'daily-300', label: '日常800字帖' },
+                { id: 'daily-300', label: '日常800识字卡' },
                 { id: 'bedtime-story', label: '睡前微阅读单' },
                 { id: 'word-builder-game', label: '偏旁拼字游戏包' },
                 { id: 'chants', label: '三字识字经' },
@@ -700,21 +707,6 @@ export const PrintStudioModal: React.FC<PrintStudioModalProps> = ({
               </select>
 
               <select
-                aria-label="选择睡前阅读单打印版式"
-                value={storyPrintLayout}
-                onChange={(e) =>
-                  setConfig((prev) => ({
-                    ...prev,
-                    storyPrintLayout: e.target.value as StoryPrintLayout,
-                  }))
-                }
-                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800"
-              >
-                <option value="storybook">大字绘本版（大字注音短文 + 5字内大图精学 + 闯关游戏）</option>
-                <option value="read-and-trace">大字描红版（大字注音短文 + 大格描红 + 闯关游戏）</option>
-              </select>
-
-              <select
                 aria-label="选择绘本闯关题型组合"
                 value={storyPrintGameMode}
                 onChange={(e) =>
@@ -826,6 +818,27 @@ export const PrintStudioModal: React.FC<PrintStudioModalProps> = ({
                 className="rounded border-slate-300 text-orange-600 focus:ring-orange-600"
               />
               <span>跳过已认识的字</span>
+            </label>
+          )}
+
+          {(config.scope === 'bedtime-story' ||
+            config.scope === 'daily-300' ||
+            config.scope === 'single-radical') && (
+            <label className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50/80 px-2.5 py-1.5 text-slate-700 font-medium cursor-pointer hover:bg-slate-100">
+              <input
+                type="checkbox"
+                data-testid="print-include-tracing-checkbox"
+                checked={includeTracing}
+                onChange={(e) =>
+                  setConfig((prev) => ({
+                    ...prev,
+                    includeTracing: e.target.checked,
+                    storyPrintLayout: e.target.checked ? 'read-and-trace' : 'storybook',
+                  }))
+                }
+                className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+              />
+              <span>附带基础描红格（选勾）</span>
             </label>
           )}
 
@@ -1011,6 +1024,7 @@ export const PrintStudioModal: React.FC<PrintStudioModalProps> = ({
                     item={row}
                     gridStyle={config.gridStyle}
                     printMode={true}
+                    showTracing={includeTracing}
                   />
                 ))
               )}
@@ -1088,7 +1102,9 @@ export const PrintStudioModal: React.FC<PrintStudioModalProps> = ({
                   >
                     <div className="flex items-center justify-between text-[11px] text-slate-500">
                       <span>
-                        幼升小日常 800 字偏旁拆解描红字帖 ·{' '}
+                        {includeTracing
+                          ? '幼升小日常 800 字偏旁拆解描红字帖 · '
+                          : '幼升小日常 800 字偏旁拆解识字卡 · '}
                         {config.dailyTheme === 'unknown'
                           ? `仅打印不认识的生字（共 ${dailyList.length} 字）`
                           : config.dailyTheme === 'all'
@@ -1096,7 +1112,7 @@ export const PrintStudioModal: React.FC<PrintStudioModalProps> = ({
                               ? `已跳过认识的字（共 ${dailyList.length} 字）`
                               : '全集'
                             : config.dailyTheme === 'unmastered'
-                              ? '待描红巩固'
+                              ? '待巩固生字'
                               : config.skipRecognized
                                 ? `${config.dailyTheme}（仅生字）`
                                 : config.dailyTheme}
@@ -1123,6 +1139,7 @@ export const PrintStudioModal: React.FC<PrintStudioModalProps> = ({
                           item={row}
                           gridStyle={config.gridStyle}
                           printMode={true}
+                          showTracing={includeTracing}
                           showRank={true}
                         />
                       ))}
@@ -1225,13 +1242,17 @@ export const PrintStudioModal: React.FC<PrintStudioModalProps> = ({
             story={selectedStory}
             layout={storyPrintLayout}
             gridStyle={config.gridStyle}
-            imageUrl={customImages[makeStoryIllustrationKey(selectedStory.id)]}
+            imageUrl={
+              customImages[makeStoryIllustrationKey(selectedStory.id)] ||
+              selectedStory.defaultImageUrl
+            }
             recognizedChars={recognizedChars}
             charMemory={charMemory}
             customImages={customImages}
             gameMode={storyPrintGameMode}
             selectedGames={storyPrintSelectedGames}
             gameSeed={storyPrintGameSeed}
+            includeTracing={includeTracing}
           />
         )}
 

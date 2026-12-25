@@ -1,6 +1,5 @@
 import React from 'react';
 import type { LearningProgress, WorkshopSubTab } from '../types/literacy';
-import { ModuleTheoryCard } from './ModuleTheoryCard';
 import { PracticeHubView } from './PracticeHubView';
 import { WordBuilderView } from './WordBuilderView';
 
@@ -56,25 +55,26 @@ export const WorkshopHubView: React.FC<WorkshopHubViewProps> = ({
         <div className="space-y-1">
           <h1 className="text-2xl sm:text-[28px] font-bold tracking-tight text-slate-900">
             {subTab === 'wordbuilder'
-              ? '拼写工坊 · 偏旁拼字魔方'
-              : '拼写工坊 · 规范笔顺描红台'}
+              ? '拼字工坊 · 偏旁拼字魔方'
+              : '拼字工坊 · 基础描红（选修）'}
           </h1>
           <p className="text-sm text-slate-600">
             {subTab === 'wordbuilder'
               ? '给母字换偏旁，动手拼出形声字家族，体会「形旁表意、声旁表音」的造字规律'
-              : '标准小学楷体规范笔顺 · 偏旁朱红双色提示 · 边描红边记六大字理学法'}
+              : '幼小衔接选修练习 · 标准小学楷体笔顺动画与轻度描红体验'}
           </p>
         </div>
 
         <div
           className="inline-flex items-center p-1 rounded-xl bg-slate-200/70 self-start md:self-auto"
           role="tablist"
-          aria-label="拼写工坊模式切换"
+          aria-label="拼字工坊模式切换"
         >
           <button
             type="button"
             role="tab"
             aria-selected={subTab === 'wordbuilder'}
+            data-testid="workshop-tab-wordbuilder"
             onClick={() => onChangeSubTab('wordbuilder')}
             className={`px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               subTab === 'wordbuilder'
@@ -88,6 +88,7 @@ export const WorkshopHubView: React.FC<WorkshopHubViewProps> = ({
             type="button"
             role="tab"
             aria-selected={subTab === 'practice'}
+            data-testid="workshop-tab-practice"
             onClick={() => onChangeSubTab('practice')}
             className={`px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               subTab === 'practice'
@@ -95,13 +96,10 @@ export const WorkshopHubView: React.FC<WorkshopHubViewProps> = ({
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            规范笔顺描红台
+            基础描红（选修）
           </button>
         </div>
       </div>
-
-      {/* Embedded Lightweight Science & Patent Strip */}
-      <ModuleTheoryCard moduleKey="workshop" onOpenPedagogyCenter={onOpenPedagogyCenter} />
 
       {subTab === 'wordbuilder' ? (
         <WordBuilderView

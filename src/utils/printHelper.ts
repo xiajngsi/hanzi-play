@@ -123,6 +123,7 @@ ${options.cssText}
       max-width: 920px;
       margin: 0 auto;
       padding: 20px 16px 40px;
+      overflow-x: auto;
     }
 
     .standalone-pages-wrap .print-page.hidden {

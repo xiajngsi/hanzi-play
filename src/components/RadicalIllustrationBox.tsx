@@ -64,7 +64,7 @@ export const RadicalIllustrationBox: React.FC<RadicalIllustrationBoxProps> = ({
 
         {/* On-hover / keyboard accessible AI redraw action (hidden in print) */}
         {onRegenerate && !isGenerating && (
-          <div className="no-print absolute bottom-1.5 right-1.5 flex items-center gap-1 opacity-90 sm:opacity-0 sm:group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
+          <div className="no-print absolute bottom-1.5 right-1.5 flex items-center gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
             <button
               type="button"
               onClick={onRegenerate}

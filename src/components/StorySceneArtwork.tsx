@@ -35,13 +35,12 @@ export const StorySceneArtwork: React.FC<StorySceneArtworkProps> = ({
         : 'aspect-[16/9]';
 
   if (imageUrl && !imgFailed) {
-    const isExternal = /^https?:\/\//i.test(imageUrl);
     return (
       <div className={`relative w-full overflow-hidden bg-slate-100 ${frameClass}`}>
         <img
           src={imageUrl}
           alt={`${title} 绘本插图`}
-          referrerPolicy={isExternal ? 'no-referrer' : undefined}
+          referrerPolicy="no-referrer"
           onError={() => setImgFailed(true)}
           className="h-full w-full object-cover object-center"
         />

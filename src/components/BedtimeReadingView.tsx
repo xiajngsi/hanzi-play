@@ -1,17 +1,23 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  Archive,
   ArrowRight,
   BookOpen,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Download,
+  Eye,
+  EyeOff,
   Image as ImageIcon,
   Loader2,
   Play,
   Printer,
   RefreshCw,
   RotateCcw,
+  SlidersHorizontal,
   Sparkles,
   Square,
   Trash2,
@@ -24,11 +30,12 @@ import type {
   StoryChecklist,
   StorySentence,
   StoryTheme,
+  StoryTier,
   StoryToken,
   StoryVocabularyItem,
 } from '../types/literacy';
 import { DAILY_800_CHARACTERS } from '../data/characters300';
-import { STORY_THEME_META } from '../data/curatedStories';
+import { STORY_THEME_META, STORY_TIER_META } from '../data/curatedStories';
 import {
   MAX_STORY_LEARN_CHARS,
   analyzeSentencesRecognition,
@@ -61,6 +68,11 @@ import {
   StoryRecognitionLegendBar,
 } from './StoryRecognitionBreakdown';
 import { StoryInteractiveQuizPanel } from './StoryInteractiveQuizPanel';
+import { StoryWordTransferQuiz } from './StoryWordTransferQuiz';
+import {
+  filterStoriesByTier,
+  partitionStoriesByCompletion,
+} from '../utils/storyTransferQuizEngine';
 
 interface BedtimeReadingViewProps {
   progress: LearningProgress;
@@ -152,7 +164,11 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
   const [selectedTheme, setSelectedTheme] = useState<StoryTheme>('warm-daily');
   const [readingRate, setReadingRate] = useState<number>(0.72);
   const [pinyinDisplay, setPinyinDisplay] = useState<'all' | 'unknown-only' | 'targets-only'>('all');
+  const [pureTextMode, setPureTextMode] = useState<boolean>(false);
   const [showRecognitionMarks, setShowRecognitionMarks] = useState<boolean>(true);
+  const [shelfTierFilter, setShelfTierFilter] = useState<'all' | StoryTier>('all');
+  const [archiveOpen, setArchiveOpen] = useState<boolean>(false);
+  const [showCustomizerOptions, setShowCustomizerOptions] = useState<boolean>(false);
   const [activeSentenceIdx, setActiveSentenceIdx] = useState<number | null>(null);
   const [isPlayingAll, setIsPlayingAll] = useState(false);
   const [inspectedToken, setInspectedToken] = useState<{
@@ -184,6 +200,7 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
     setIsPlayingAll(false);
     setActiveSentenceIdx(null);
     setInspectedToken(null);
+    setPureTextMode(false);
     setStuckCharsDraft(activeStory?.stuckChars ?? []);
     setDirectPrintBlocked(false);
   }, [activeStory?.id]);
@@ -215,6 +232,21 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
     [stories, activeStory?.id]
   );
 
+  const { activeStories, archivedStories } = useMemo(
+    () => partitionStoriesByCompletion(stories),
+    [stories]
+  );
+
+  const filteredActiveStories = useMemo(
+    () => filterStoriesByTier(activeStories, shelfTierFilter),
+    [activeStories, shelfTierFilter]
+  );
+
+  const filteredArchivedStories = useMemo(
+    () => filterStoriesByTier(archivedStories, shelfTierFilter),
+    [archivedStories, shelfTierFilter]
+  );
+
   const storyStats = useMemo(
     () => (activeStory ? computeStoryStats(activeStory, recognizedChars) : null),
     [activeStory, recognizedChars]
@@ -238,7 +270,8 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
   );
 
   const illustKey = activeStory ? makeStoryIllustrationKey(activeStory.id) : '';
-  const activeImageUrl = illustKey ? customImages[illustKey] : undefined;
+  const activeImageUrl =
+    (illustKey ? customImages[illustKey] : undefined) || activeStory?.defaultImageUrl;
   const isGeneratingIllust = illustKey ? Boolean(generatingIllustMap[illustKey]) : false;
   const activeIllustError = illustKey ? illustErrorMap[illustKey] : undefined;
 
@@ -347,13 +380,6 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
     });
   };
 
-  // Track batch auto-illustration progress for unknown characters in the active story
-  const [autoPictoProgress, setAutoPictoProgress] = useState<{
-    done: number;
-    total: number;
-  } | null>(null);
-  const autoAttemptedCharsRef = useRef<Set<string>>(new Set());
-
   const unknownCharsSignature = orderedUnknown.chars.join('');
 
   // Batch-prefetch local Hanzi stroke-order data for active story characters
@@ -362,69 +388,6 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
       void prefetchHanziBatch(orderedUnknown.chars);
     }
   }, [unknownCharsSignature]);
-
-  // Automatically generate AI pictograph illustrations for up to 10 core unknown characters
-  // in the active story (concurrency = 2, cached persistently on server disk + IndexedDB)
-  useEffect(() => {
-    if (!activeStory || !customImagesLoaded) return;
-    const missing = orderedUnknown.chars
-      .filter(
-        (ch) =>
-          !customImages[makeCharPictographKey(ch)] && !autoAttemptedCharsRef.current.has(ch)
-      )
-      .slice(0, MAX_STORY_LEARN_CHARS);
-
-    if (missing.length === 0) {
-      setAutoPictoProgress(null);
-      return;
-    }
-
-    let cancelled = false;
-    let fatalStopped = false;
-    let completed = 0;
-    const total = missing.length;
-    setAutoPictoProgress({ done: 0, total });
-
-    const queue = [...missing];
-    const runWorker = async () => {
-      while (queue.length > 0 && !cancelled && !fatalStopped) {
-        const ch = queue.shift();
-        if (!ch) break;
-        autoAttemptedCharsRef.current.add(ch);
-        const py =
-          orderedUnknown.pinyinByChar[ch] ||
-          activeStory.vocabulary.find((v) => v.char === ch)?.pinyin ||
-          CHAR_MAP.get(ch)?.pinyin ||
-          '';
-        const res = await onEnsureCharPictograph(ch, {
-          pinyin: py,
-          sentences: activeStory.sentences,
-          vocabulary: activeStory.vocabulary,
-        });
-        completed += 1;
-        if (!cancelled) {
-          setAutoPictoProgress({ done: completed, total });
-        }
-        if (res.fatal) {
-          fatalStopped = true;
-          break;
-        }
-      }
-    };
-
-    const workers = Array.from({ length: Math.min(2, missing.length) }, () => runWorker());
-    Promise.all(workers).finally(() => {
-      if (!cancelled) {
-        setAutoPictoProgress(null);
-      }
-    });
-
-    return () => {
-      cancelled = true;
-    };
-    // Trigger per story or when the ordered unknown set changes after IndexedDB loads
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeStory?.id, customImagesLoaded, unknownCharsSignature]);
 
   const activeInspectToken = inspectedToken;
   const inspectedIsInUnknownList = Boolean(
@@ -472,8 +435,8 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
       <article className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden print:border-0 print:shadow-none print:rounded-none">
         {/* Story Header & Playback Controls */}
         <div className="px-5 sm:px-7 pt-6 pb-4 border-b border-slate-100 space-y-4">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="space-y-1">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div className="space-y-1 min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500 tabular-nums">
                 {typeof activeStory.issueNumber === 'number' && (
                   <>
@@ -484,8 +447,16 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
                   </>
                 )}
                 <span className="whitespace-nowrap">
-                  {activeStory.source === 'ai' ? 'AI 定制短文' : '精选睡前范文'}
+                  {activeStory.source === 'ai' ? 'AI 定制短文' : '预置绘本'}
                 </span>
+                {activeStory.tier && STORY_TIER_META[activeStory.tier] && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-semibold text-[#157A6E] whitespace-nowrap">
+                      {STORY_TIER_META[activeStory.tier].label}
+                    </span>
+                  </>
+                )}
                 <span aria-hidden="true">·</span>
                 <span className="whitespace-nowrap">{themeInfo.label}</span>
                 {activeStory.settledAt && (
@@ -600,69 +571,116 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
               </div>
             </div>
 
-            {/* Pinyin Display Mode (defaults to full pinyin) */}
-            <div
-              className="inline-flex items-center rounded-lg bg-slate-100 p-0.5 text-xs"
-              role="group"
-              aria-label="拼音显示方式"
-            >
+            {/* Pinyin Display Mode + Pure-Text Mastery Challenge Toggle */}
+            <div className="flex flex-wrap items-center gap-2">
+              <div
+                className="inline-flex items-center rounded-lg bg-slate-100 p-0.5 text-xs"
+                role="group"
+                aria-label="拼音显示方式"
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPureTextMode(false);
+                    setPinyinDisplay('all');
+                  }}
+                  className={`px-2.5 py-1.5 rounded-md font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    !pureTextMode && pinyinDisplay === 'all'
+                      ? 'bg-white text-teal-800 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  全篇注音
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPureTextMode(false);
+                    setPinyinDisplay('unknown-only');
+                  }}
+                  className={`px-2.5 py-1.5 rounded-md font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    !pureTextMode && pinyinDisplay === 'unknown-only'
+                      ? 'bg-white text-teal-800 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  仅未认字注音
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPureTextMode(false);
+                    setPinyinDisplay('targets-only');
+                  }}
+                  className={`px-2.5 py-1.5 rounded-md font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    !pureTextMode && pinyinDisplay === 'targets-only'
+                      ? 'bg-white text-teal-800 shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
+                  }`}
+                >
+                  仅重点字注音
+                </button>
+              </div>
+
               <button
                 type="button"
-                onClick={() => setPinyinDisplay('all')}
-                className={`px-2.5 py-1.5 rounded-md font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  pinyinDisplay === 'all'
-                    ? 'bg-white text-teal-800 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                aria-pressed={pureTextMode}
+                data-testid="toggle-pure-text-btn"
+                onClick={() => setPureTextMode((prev) => !prev)}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  pureTextMode
+                    ? 'border-amber-500 bg-amber-600 text-white hover:bg-amber-700'
+                    : 'border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100'
                 }`}
               >
-                全篇注音
-              </button>
-              <button
-                type="button"
-                onClick={() => setPinyinDisplay('unknown-only')}
-                className={`px-2.5 py-1.5 rounded-md font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  pinyinDisplay === 'unknown-only'
-                    ? 'bg-white text-teal-800 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                仅未认字注音
-              </button>
-              <button
-                type="button"
-                onClick={() => setPinyinDisplay('targets-only')}
-                className={`px-2.5 py-1.5 rounded-md font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  pinyinDisplay === 'targets-only'
-                    ? 'bg-white text-teal-800 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                仅重点字注音
+                {pureTextMode ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+                <span>{pureTextMode ? '恢复图文拼音' : '脱图脱拼音'}</span>
               </button>
             </div>
           </div>
         </div>
 
-        {/* Picture-Book Illustration Stage */}
+        {/* Picture-Book Illustration Stage (hidden during pure-text mastery challenge) */}
         <div className="px-5 sm:px-7 pt-5">
-          <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
-            <StorySceneArtwork
-              theme={activeStory.theme}
-              title={activeStory.title}
-              imageUrl={activeImageUrl}
-              stageMode={true}
-            />
-          </div>
+          {pureTextMode ? (
+            <div
+              data-testid="pure-text-mode-banner"
+              className="no-print rounded-xl border border-amber-300 bg-amber-50/80 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950"
+            >
+              <span className="font-semibold">
+                脱图脱拼音挑战中 · 已隐藏绘本插图与全部拼音，检验孩子纯汉字独立认读能力
+              </span>
+              <button
+                type="button"
+                onClick={() => setPureTextMode(false)}
+                className="inline-flex items-center gap-1 rounded-md bg-white border border-amber-300 px-2.5 py-1 text-xs font-semibold text-amber-900 hover:bg-amber-100 cursor-pointer"
+              >
+                <Eye className="h-3.5 w-3.5" />
+                <span>恢复图文拼音</span>
+              </button>
+            </div>
+          ) : (
+            <>
+              <div className="rounded-xl overflow-hidden border border-slate-200 bg-slate-50">
+                <StorySceneArtwork
+                  theme={activeStory.theme}
+                  title={activeStory.title}
+                  imageUrl={activeImageUrl}
+                  stageMode={true}
+                />
+              </div>
 
-          <div className="no-print mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="text-slate-500">
-              {activeImageUrl
-                ? 'AI 绘本插图已持久保存，下次自动显示，打印阅读单时同步带入'
-                : '当前为简约绘本画框，可一键生成专属 AI 绘本插图'}
-            </span>
+              <div className="no-print mt-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="text-slate-500">
+                  {activeImageUrl
+                    ? activeStory.source === 'curated'
+                      ? '已预置高清绘本插图，打开即读，打印阅读单时同步带入'
+                      : '绘本插图已持久保存，下次自动显示，打印阅读单时同步带入'
+                    : '当前为简约绘本画框，可一键生成专属 AI 绘本插图'}
+                </span>
 
             <div className="flex items-center gap-2">
-              {activeImageUrl && (
+              {activeImageUrl && activeStory.source === 'ai' && (
                 <button
                   type="button"
                   onClick={() => onResetIllustration(activeStory.id)}
@@ -709,6 +727,8 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
                 重试
               </button>
             </div>
+          )}
+            </>
           )}
         </div>
 
@@ -758,9 +778,10 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
 
                       const isRecognized = recognizedChars.has(token.char);
                       const showPinyin =
-                        pinyinDisplay === 'all' ||
-                        (pinyinDisplay === 'unknown-only' && !isRecognized) ||
-                        (pinyinDisplay === 'targets-only' && token.isTarget);
+                        !pureTextMode &&
+                        (pinyinDisplay === 'all' ||
+                          (pinyinDisplay === 'unknown-only' && !isRecognized) ||
+                          (pinyinDisplay === 'targets-only' && token.isTarget));
                       const isSelected = activeInspectToken?.char === token.char;
 
                       const buttonSurfaceClass = isSelected
@@ -894,15 +915,6 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
                       : '已自动过滤全局字库中已经会了的字，仅保留本篇不会的生字与待复习巩固字；点字卡「标已认」全站实时同步'}
                   </p>
                 </div>
-
-                {autoPictoProgress && (
-                  <span className="no-print inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50/80 px-2.5 py-1 text-[11px] font-semibold text-amber-900 tabular-nums">
-                    <Loader2 className="h-3 w-3 animate-spin text-amber-700" />
-                    <span>
-                      自动补绘 AI 形象画（{autoPictoProgress.done}/{autoPictoProgress.total}）
-                    </span>
-                  </span>
-                )}
               </div>
 
               <div className="space-y-2.5" data-testid="four-dim-pictograph-stage">
@@ -973,6 +985,20 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
                 </p>
               </div>
             </div>
+
+            {/* 30-Second New-Word Transfer Quiz: missed chars auto-flag as stuck */}
+            <StoryWordTransferQuiz
+              story={activeStory}
+              coreChars={
+                orderedUnknown.chars.length > 0 ? orderedUnknown.chars : activeStory.targetChars
+              }
+              readingRate={readingRate}
+              onCompleteQuiz={(missed) => {
+                if (missed.length > 0) {
+                  setStuckCharsDraft((prev) => Array.from(new Set([...prev, ...missed])));
+                }
+              }}
+            />
 
             {/* Interactive Default-Recognized Core Character Chips */}
             {orderedUnknown.chars.length > 0 && (
@@ -1117,15 +1143,89 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
                       : `已挑选 ${nextStoryRecipe.newItems.length} 个全新高频生字，搭配已熟字编写下一篇待打印绘本`}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setBatchIndex((n) => n + 1)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
-                >
-                  <RefreshCw className="h-3 w-3" />
-                  <span>换一组新学字</span>
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    aria-expanded={showCustomizerOptions}
+                    data-testid="toggle-story-options-btn"
+                    onClick={() => setShowCustomizerOptions((prev) => !prev)}
+                    className={`inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer ${
+                      showCustomizerOptions
+                        ? 'border-[#157A6E] bg-teal-50 text-[#157A6E]'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    <SlidersHorizontal className="h-3 w-3" />
+                    <span>主题与字数</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setBatchIndex((n) => n + 1)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    <span>换一组新学字</span>
+                  </button>
+                </div>
               </div>
+
+              {/* Optional Compact Story Theme & Count Selector (unified, replacing duplicate sidebar card) */}
+              {showCustomizerOptions && (
+                <div
+                  data-testid="story-options-drawer"
+                  className="rounded-lg border border-amber-200/80 bg-white p-3 space-y-2.5 text-xs"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-slate-700">
+                      <span className="font-medium">每篇新字数：</span>
+                      <div className="inline-flex rounded-md bg-slate-100 p-0.5" role="group" aria-label="选择本篇新字数量">
+                        {([3, 4, 5] as const).map((n) => (
+                          <button
+                            key={n}
+                            type="button"
+                            onClick={() => setTargetCount(n)}
+                            className={`px-2 py-0.5 rounded text-xs font-semibold cursor-pointer ${
+                              targetCount === n
+                                ? 'bg-white text-slate-900 shadow-xs'
+                                : 'text-slate-600 hover:text-slate-900'
+                            }`}
+                          >
+                            {n}字
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onOpenScreener}
+                      className="text-[#157A6E] font-semibold hover:underline cursor-pointer tabular-nums"
+                    >
+                      已熟 {recognizedChars.size} 字 · 去筛查
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                    {(Object.keys(STORY_THEME_META) as StoryTheme[]).map((themeKey) => {
+                      const info = STORY_THEME_META[themeKey];
+                      const active = selectedTheme === themeKey;
+                      return (
+                        <button
+                          key={themeKey}
+                          type="button"
+                          onClick={() => setSelectedTheme(themeKey)}
+                          className={`rounded-lg border px-2.5 py-1.5 text-left transition-colors cursor-pointer ${
+                            active
+                              ? 'border-[#157A6E] bg-teal-50/70 text-teal-900'
+                              : 'border-slate-200 bg-slate-50/60 text-slate-700 hover:bg-slate-100'
+                          }`}
+                        >
+                          <span className="block text-[11px] font-semibold">{info.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               <div className="flex flex-wrap items-center gap-2" data-testid="next-story-recipe-chips">
                 {nextStoryRecipe.reviewItems.map((rev) => (
@@ -1197,11 +1297,20 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
                     data-testid="switch-next-curated-btn"
                     className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
                   >
-                    <span>直接读下篇范文《{nextUnreadStory.title}》</span>
+                    <span>直接读下篇绘本《{nextUnreadStory.title}》</span>
                     <ArrowRight className="h-3.5 w-3.5" />
                   </button>
                 )}
               </div>
+
+              {storyError && (
+                <div
+                  role="alert"
+                  className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+                >
+                  {storyError}
+                </div>
+              )}
             </div>
           </section>
 
@@ -1385,334 +1494,254 @@ export const BedtimeReadingView: React.FC<BedtimeReadingViewProps> = ({
       </article>
       </div>
 
-      {/* RIGHT ZONE: Ebbinghaus Next-Story Generator & Saved Story Shelf */}
-      <aside className="no-print space-y-5">
-        {/* AI Story Generator Control Deck */}
-        <section
-          className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4"
-          data-testid="story-customizer-card"
-        >
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <h3 className="text-base font-bold text-slate-900">
-                定制第 {nextStoryRecipe.nextIssueNumber} 篇待打印绘本
-              </h3>
-              <p className="text-xs text-slate-500 mt-0.5 tabular-nums">
-                {nextStoryRecipe.isAllMasteredReview
-                  ? '800 字已全部认识，以下为温故复习配字（≤5字）'
-                  : nextStoryRecipe.reviewItems.length > 0
-                    ? `含 ${nextStoryRecipe.reviewItems.length} 字到期复习 + ${nextStoryRecipe.newItems.length} 字不认识生字（剩余不会 ${nextStoryRecipe.unseenTotal} 字）`
-                    : `仅从 ${nextStoryRecipe.unseenTotal} 个不认识的生字中抽取（≤5字），搭配熟字组句`}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setBatchIndex((n) => n + 1)}
-              className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span>换一批</span>
-            </button>
-          </div>
-
-          {recognizedChars.size === 0 && (
-            <div className="rounded-lg border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-[11px] text-amber-900 leading-snug">
-              点字卡下方<strong>「已会」</strong>可立刻换下一个不认识的字，或先点右侧
-              <button
-                type="button"
-                onClick={onOpenScreener}
-                className="mx-1 font-bold text-[#157A6E] underline cursor-pointer"
-              >
-                快速筛查
-              </button>
-              批量勾选已认字。
-            </div>
-          )}
-
-          {/* Auto-Picked Target Characters (Strictly <=5: Review + Unrecognized New clearly tagged) */}
-          <div
-            className={`grid gap-2 ${
-              nextStoryRecipe.allTargetItems.length <= 3
-                ? 'grid-cols-3'
-                : nextStoryRecipe.allTargetItems.length === 4
-                  ? 'grid-cols-4'
-                  : 'grid-cols-5'
-            }`}
-            data-testid="today-target-chars"
-          >
-            {nextStoryRecipe.reviewItems.map((rev) => (
-              <div
-                key={`side-rev-${rev.item.char}`}
-                data-testid={`customizer-char-${rev.item.char}`}
-                className={`rounded-xl border py-1.5 px-1 flex flex-col items-center justify-between gap-1 transition-colors ${
-                  rev.reason === 'stuck'
-                    ? 'border-amber-400 bg-amber-50'
-                    : 'border-teal-300 bg-teal-50/70'
-                }`}
-              >
-                <button
-                  type="button"
-                  onClick={() => speakChinese(`${rev.item.char}，${rev.item.word}`, readingRate)}
-                  title={`${rev.item.char} (${rev.item.pinyin}) · ${rev.badgeLabel}`}
-                  className="w-full flex flex-col items-center cursor-pointer"
-                >
-                  <span
-                    className={`text-[9px] font-bold leading-none mb-1 ${
-                      rev.reason === 'stuck' ? 'text-amber-800' : 'text-teal-800'
-                    }`}
-                  >
-                    {rev.reason === 'stuck' ? '复现' : '复习'}
-                  </span>
-                  <span className="font-kai text-2xl font-bold text-slate-900 leading-none">
-                    {rev.item.char}
-                  </span>
-                  <span className="text-[10px] text-slate-500 mt-1 truncate max-w-full">
-                    {rev.item.word}
-                  </span>
-                </button>
-              </div>
-            ))}
-            {nextStoryRecipe.newItems.map((item) => (
-              <div
-                key={`side-new-${item.char}`}
-                data-testid={`customizer-char-${item.char}`}
-                className="rounded-xl border border-orange-200 bg-[#FFFBF5] pt-1.5 pb-1 px-1 flex flex-col items-center justify-between gap-1 hover:border-orange-300 transition-colors"
-              >
-                <button
-                  type="button"
-                  onClick={() => speakChinese(`${item.char}，${item.word}`, readingRate)}
-                  title={`${item.char} (${item.pinyin}) · ${item.word}（不认识的新字）`}
-                  className="w-full flex flex-col items-center cursor-pointer"
-                >
-                  <span className="text-[9px] font-semibold text-orange-700 leading-none mb-1">
-                    {nextStoryRecipe.isAllMasteredReview ? '温习' : '不认识'}
-                  </span>
-                  <span className="font-kai text-2xl font-bold text-slate-900 leading-none">
-                    {item.char}
-                  </span>
-                  <span className="text-[10px] text-slate-500 mt-1 truncate max-w-full">
-                    {item.word}
-                  </span>
-                </button>
-                {!nextStoryRecipe.isAllMasteredReview && (
-                  <button
-                    type="button"
-                    onClick={() => onMarkRecognized(item.char)}
-                    aria-label={`标记「${item.char}」已会并换下一个不认识的字`}
-                    title="孩子已经认识这个字了，点此标为已会并换下一个不认识的字"
-                    className="w-full mt-0.5 pt-0.5 border-t border-orange-100 text-[10px] font-semibold text-slate-500 hover:text-emerald-700 transition-colors cursor-pointer"
-                  >
-                    已会
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-
-          {/* Count & Known Vocab Linkage (Strictly <= 5 new chars) */}
-          <div className="flex items-center justify-between gap-2 text-xs text-slate-600">
-            <div className="flex items-center gap-1.5">
-              <span>本篇新字(≤5)：</span>
-              <div className="inline-flex rounded-md bg-slate-100 p-0.5" role="group" aria-label="选择本篇新字数量">
-                {([3, 4, 5] as const).map((n) => (
-                  <button
-                    key={n}
-                    type="button"
-                    onClick={() => setTargetCount(n)}
-                    className={`px-2 py-0.5 rounded text-xs font-semibold cursor-pointer ${
-                      targetCount === n
-                        ? 'bg-white text-slate-900 shadow-xs'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    {n}字
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={onOpenScreener}
-              className="text-teal-700 font-medium hover:underline whitespace-nowrap shrink-0 cursor-pointer tabular-nums"
-            >
-              已熟 {recognizedChars.size} 字 · 筛查
-            </button>
-          </div>
-
-          {/* Story Atmosphere Selector */}
-          <div className="space-y-1.5">
-            <span className="block text-xs font-semibold text-slate-700">
-              选择趣味冒险主题（50字以内）
-            </span>
-            <div className="grid grid-cols-2 gap-2">
-              {(Object.keys(STORY_THEME_META) as StoryTheme[]).map((themeKey) => {
-                const info = STORY_THEME_META[themeKey];
-                const active = selectedTheme === themeKey;
-                return (
-                  <button
-                    key={themeKey}
-                    type="button"
-                    onClick={() => setSelectedTheme(themeKey)}
-                    className={`rounded-xl border px-3 py-2 text-left transition-colors cursor-pointer ${
-                      active
-                        ? 'border-[#157A6E] bg-teal-50/60 text-teal-900'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                    }`}
-                  >
-                    <span className="block text-xs font-semibold">{info.label}</span>
-                    <span className="block text-[11px] text-slate-500 truncate">
-                      {info.subtitle}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Primary Generate & Print CTA */}
-          <div className="space-y-2">
-            <button
-              type="button"
-              disabled={generatingStory || nextStoryRecipe.allTargetItems.length === 0}
-              onClick={() => handleTriggerNextStory(true)}
-              className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#D97706] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#B45309] disabled:opacity-60 transition-colors cursor-pointer"
-            >
-              {generatingStory ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Sparkles className="h-4 w-4" />
-              )}
-              <span>
-                {generatingStory
-                  ? 'AI 正在按记忆曲线编写绘本…'
-                  : `生成第 ${nextStoryRecipe.nextIssueNumber} 篇并去打印`}
-              </span>
-            </button>
-            <button
-              type="button"
-              disabled={generatingStory || nextStoryRecipe.allTargetItems.length === 0}
-              onClick={() => handleTriggerNextStory(false)}
-              className="w-full inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-60 transition-colors cursor-pointer"
-            >
-              <span>仅生成并在屏幕上预览</span>
-            </button>
-          </div>
-
-          {storyError && (
-            <div
-              role="alert"
-              className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
-            >
-              {storyError}
-            </div>
-          )}
-        </section>
-
-        {/* Saved & Curated Bookshelf */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-3">
-          <div className="flex items-center justify-between">
+      {/* RIGHT ZONE: Tiered Pre-Generated & Saved Story Shelf with Completed Archive */}
+      <aside className="no-print space-y-4 lg:sticky lg:top-20">
+        <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-xs space-y-3.5">
+          <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
               <BookOpen className="h-4 w-4 text-teal-700" />
-              <span>睡前微阅读书架</span>
+              <span>分级绘本书架</span>
             </h3>
             <span className="text-xs text-slate-500 tabular-nums">
-              已读完 {memorySummary.completedStoryCount} 篇 · 共 {stories.length} 篇
+              待读 {activeStories.length} 篇 · 已归档 {archivedStories.length} 篇
             </span>
           </div>
 
-          <div className="space-y-2 max-h-[420px] overflow-y-auto pr-0.5">
-            {stories.map((story) => {
-              const selected = story.id === activeStory.id;
-              const doneCount = [
-                story.completedChecks.fingerRead,
-                story.completedChecks.spottedChars,
-                story.completedChecks.retold,
-              ].filter(Boolean).length;
-              const hasArt = Boolean(customImages[makeStoryIllustrationKey(story.id)]);
-              const shelfAnalysis = analyzeSentencesRecognition(
-                story.sentences,
-                recognizedChars,
-                story.targetChars
-              );
-
+          {/* Tier Filter Pills */}
+          <div
+            className="grid grid-cols-4 gap-1 rounded-lg bg-slate-100 p-0.5 text-xs"
+            role="tablist"
+            aria-label="绘本难度分级筛选"
+          >
+            {(
+              [
+                { id: 'all', label: '全部' },
+                { id: 'starter', label: '入门' },
+                { id: 'intermediate', label: '进阶' },
+                { id: 'fluent', label: '流畅' },
+              ] as const
+            ).map((item) => {
+              const active = shelfTierFilter === item.id;
               return (
-                <div
-                  key={story.id}
-                  className={`rounded-xl border px-3.5 py-2.5 flex items-start justify-between gap-2 transition-colors ${
-                    selected
-                      ? 'border-[#157A6E] bg-teal-50/50'
-                      : 'border-slate-200 bg-white hover:bg-slate-50'
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  data-testid={`shelf-tier-filter-${item.id}`}
+                  onClick={() => setShelfTierFilter(item.id)}
+                  className={`py-1 rounded-md font-semibold transition-colors cursor-pointer ${
+                    active
+                      ? 'bg-white text-[#157A6E] shadow-xs'
+                      : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
-                  <button
-                    type="button"
-                    onClick={() => onSelectStory(story.id)}
-                    className="flex-1 text-left min-w-0 cursor-pointer"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-sm font-semibold text-slate-900 truncate">
-                        {typeof story.issueNumber === 'number' ? `第${story.issueNumber}篇 ` : ''}
-                        《{story.title}》
-                      </span>
-                      {story.settledAt ? (
-                        <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800 whitespace-nowrap shrink-0">
-                          已读完
-                        </span>
-                      ) : (
-                        <span className="text-[11px] font-semibold text-emerald-700 whitespace-nowrap shrink-0 tabular-nums">
-                          已认 {shelfAnalysis.recognizedUniqueChars.length}/
-                          {shelfAnalysis.uniqueChars.length}
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 tabular-nums">
-                      <span>{story.source === 'ai' ? 'AI定制' : '精选范文'}</span>
-                      <span aria-hidden="true">·</span>
-                      {shelfAnalysis.unknownUniqueChars.length > 0 ? (
-                        <span className="text-[#C2410C] font-medium">
-                          待学：{shelfAnalysis.unknownUniqueChars.slice(0, 6).join(' ')}
-                        </span>
-                      ) : (
-                        <span className="text-emerald-700 font-medium">全篇已会 ✓</span>
-                      )}
-                      {story.reviewChars && story.reviewChars.length > 0 && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="text-teal-700 font-medium">
-                            含{story.reviewChars.length}复习字
-                          </span>
-                        </>
-                      )}
-                      {!story.settledAt && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span>打卡 {doneCount}/3</span>
-                        </>
-                      )}
-                      {hasArt && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="text-teal-700">含AI插图</span>
-                        </>
-                      )}
-                    </div>
-                  </button>
-
-                  {story.source === 'ai' && (
-                    <button
-                      type="button"
-                      onClick={() => onDeleteStory(story.id)}
-                      aria-label={`删除《${story.title}》`}
-                      className="p-1.5 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors shrink-0 cursor-pointer"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  )}
-                </div>
+                  {item.label}
+                </button>
               );
             })}
           </div>
+
+          {/* Active (Unread) Stories */}
+          <div
+            className="space-y-2 max-h-[580px] overflow-y-auto pr-0.5"
+            data-testid="bedtime-story-shelf"
+          >
+            {filteredActiveStories.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-3.5 py-5 text-center space-y-1.5">
+                <p className="text-xs font-semibold text-slate-700">
+                  当前分组的绘本都读完啦！
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  可切换其他难度分组、展开下方「已读完归档」温习，或在左侧底部按艾宾浩斯记忆曲线生成下一篇。
+                </p>
+              </div>
+            ) : (
+              filteredActiveStories.map((story) => {
+                const selected = story.id === activeStory.id;
+                const doneCount = [
+                  story.completedChecks.fingerRead,
+                  story.completedChecks.spottedChars,
+                  story.completedChecks.retold,
+                ].filter(Boolean).length;
+                const thumbUrl =
+                  customImages[makeStoryIllustrationKey(story.id)] || story.defaultImageUrl;
+                const shelfAnalysis = analyzeSentencesRecognition(
+                  story.sentences,
+                  recognizedChars,
+                  story.targetChars
+                );
+                const tierMeta = story.tier ? STORY_TIER_META[story.tier] : null;
+
+                return (
+                  <div
+                    key={story.id}
+                    className={`rounded-xl border px-3 py-2.5 flex items-center justify-between gap-2.5 transition-colors ${
+                      selected
+                        ? 'border-[#157A6E] bg-teal-50/50'
+                        : 'border-slate-200 bg-white hover:bg-slate-50'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      data-testid={`story-shelf-item-${story.id}`}
+                      onClick={() => onSelectStory(story.id)}
+                      className="flex-1 flex items-center gap-2.5 text-left min-w-0 cursor-pointer"
+                    >
+                      {thumbUrl && (
+                        <img
+                          src={thumbUrl}
+                          alt={`《${story.title}》插图预览`}
+                          referrerPolicy="no-referrer"
+                          className="h-11 w-16 rounded-lg object-cover border border-slate-200/90 shrink-0 bg-slate-100"
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="text-sm font-semibold text-slate-900 truncate">
+                            {typeof story.issueNumber === 'number' ? `第${story.issueNumber}篇 ` : ''}
+                            《{story.title}》
+                          </span>
+                          <span className="text-[11px] font-semibold text-emerald-700 whitespace-nowrap shrink-0 tabular-nums">
+                            已认 {shelfAnalysis.recognizedUniqueChars.length}/
+                            {shelfAnalysis.uniqueChars.length}
+                          </span>
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 tabular-nums">
+                          {tierMeta ? (
+                            <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-700">
+                              {tierMeta.shortLabel}
+                            </span>
+                          ) : (
+                            <span>{story.source === 'ai' ? 'AI定制' : '预置'}</span>
+                          )}
+                          {shelfAnalysis.unknownUniqueChars.length > 0 ? (
+                            <span className="text-[#C2410C] font-medium truncate">
+                              待学：{shelfAnalysis.unknownUniqueChars.slice(0, 4).join(' ')}
+                            </span>
+                          ) : (
+                            <span className="text-emerald-700 font-medium">全篇已会 ✓</span>
+                          )}
+                          {doneCount > 0 && (
+                            <>
+                              <span aria-hidden="true">·</span>
+                              <span>打卡 {doneCount}/3</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </button>
+
+                    {story.source === 'ai' && (
+                      <button
+                        type="button"
+                        onClick={() => onDeleteStory(story.id)}
+                        aria-label={`删除《${story.title}》`}
+                        className="p-1.5 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors shrink-0 cursor-pointer"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {/* Collapsible Archived (Completed/Settled) Stories Folder */}
+          {archivedStories.length > 0 && (
+            <div className="pt-2 border-t border-slate-100 space-y-2">
+              <button
+                type="button"
+                aria-expanded={archiveOpen}
+                data-testid="toggle-archived-stories-btn"
+                onClick={() => setArchiveOpen((prev) => !prev)}
+                className="w-full flex items-center justify-between gap-2 rounded-xl border border-emerald-200/80 bg-emerald-50/50 px-3 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-50 transition-colors cursor-pointer"
+              >
+                <span className="inline-flex items-center gap-1.5">
+                  <Archive className="h-3.5 w-3.5 text-emerald-700" />
+                  <span>
+                    已读完归档（{filteredArchivedStories.length}
+                    {shelfTierFilter !== 'all' ? `/${archivedStories.length}` : ''} 篇）
+                  </span>
+                </span>
+                {archiveOpen ? (
+                  <ChevronUp className="h-4 w-4 text-emerald-700" />
+                ) : (
+                  <ChevronDown className="h-4 w-4 text-emerald-700" />
+                )}
+              </button>
+
+              {archiveOpen && (
+                <div
+                  className="space-y-1.5 max-h-[260px] overflow-y-auto pr-0.5"
+                  data-testid="archived-story-list"
+                >
+                  {filteredArchivedStories.length === 0 ? (
+                    <p className="text-[11px] text-slate-500 px-2 py-2 text-center">
+                      当前难度分组下暂无已归档绘本
+                    </p>
+                  ) : (
+                    filteredArchivedStories.map((story) => {
+                      const selected = story.id === activeStory.id;
+                      const thumbUrl =
+                        customImages[makeStoryIllustrationKey(story.id)] || story.defaultImageUrl;
+                      return (
+                        <div
+                          key={story.id}
+                          className={`rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-colors ${
+                            selected
+                              ? 'border-[#157A6E] bg-teal-50/50'
+                              : 'border-slate-200 bg-slate-50/50 hover:bg-white'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            data-testid={`archived-story-item-${story.id}`}
+                            onClick={() => onSelectStory(story.id)}
+                            className="flex-1 flex items-center gap-2 text-left min-w-0 cursor-pointer"
+                          >
+                            {thumbUrl && (
+                              <img
+                                src={thumbUrl}
+                                alt={`《${story.title}》插图预览`}
+                                referrerPolicy="no-referrer"
+                                className="h-9 w-13 rounded-md object-cover border border-slate-200 shrink-0 bg-slate-100"
+                              />
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-1.5">
+                                <span className="text-xs font-semibold text-slate-800 truncate">
+                                  《{story.title}》
+                                </span>
+                                <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-800 whitespace-nowrap shrink-0">
+                                  已读完
+                                </span>
+                              </div>
+                              <div className="text-[10px] text-slate-500 mt-0.5 tabular-nums">
+                                结算于 {story.settledAt}
+                              </div>
+                            </div>
+                          </button>
+
+                          {story.source === 'ai' && (
+                            <button
+                              type="button"
+                              onClick={() => onDeleteStory(story.id)}
+                              aria-label={`删除《${story.title}》`}
+                              className="p-1 rounded-md text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors shrink-0 cursor-pointer"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              )}
+            </div>
+          )}
         </section>
       </aside>
     </div>

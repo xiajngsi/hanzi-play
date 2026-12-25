@@ -7,12 +7,22 @@ import {
   Circle,
   PenTool,
   Printer,
+  Scissors,
   Volume2,
 } from 'lucide-react';
 import type { RadicalItem } from '../types/literacy';
+import { DAILY_CHAR_BY_CHAR } from '../data/characters300';
 import { RadicalIllustrationBox } from './RadicalIllustrationBox';
 import { HanziSvgGlyph } from './HanziSvgGlyph';
 import { StrokeOrderTextLine } from './StrokeOrderStrip';
+
+function extractCompactSplitCue(char: string): string | null {
+  const formula = DAILY_CHAR_BY_CHAR.get(char)?.formula;
+  if (!formula || !formula.includes('+')) return null;
+  const lhs = formula.split('=')[0]?.trim();
+  if (!lhs || lhs.length > 14) return null;
+  return lhs;
+}
 
 interface RadicalCardFig1Props {
   radical: RadicalItem;
@@ -31,6 +41,7 @@ interface RadicalCardFig1Props {
   onSpeakRadical?: () => void;
   onPracticeChar?: (char: string, radicalId: number) => void;
   onPrintRadical?: () => void;
+  onOpenCraftStudio?: () => void;
   onRegenerateImage?: (slot: 'origin' | 'scene') => void;
   onResetImage?: (slot: 'origin' | 'scene') => void;
 }
@@ -52,6 +63,7 @@ export const RadicalCardFig1: React.FC<RadicalCardFig1Props> = ({
   onSpeakRadical,
   onPracticeChar,
   onPrintRadical,
+  onOpenCraftStudio,
   onRegenerateImage,
   onResetImage,
 }) => {
@@ -220,6 +232,7 @@ export const RadicalCardFig1: React.FC<RadicalCardFig1Props> = ({
           <div className="grid grid-cols-4 border border-[#CBD5E1] divide-x divide-[#CBD5E1] bg-white">
             {radical.examples.map((ex) => {
               const isKnown = !printMode && Boolean(recognizedChars?.has(ex.char));
+              const splitCue = !printMode ? extractCompactSplitCue(ex.char) : null;
               return printMode ? (
                 <div
                   key={ex.char}
@@ -278,6 +291,11 @@ export const RadicalCardFig1: React.FC<RadicalCardFig1Props> = ({
                       {ex.char}
                     </span>
                     <span className="text-xs text-slate-700 leading-tight">{ex.word}</span>
+                    {splitCue && (
+                      <span className="mt-0.5 text-[10px] font-medium text-teal-800/80 leading-tight">
+                        {splitCue}
+                      </span>
+                    )}
                   </button>
                 </div>
               );
@@ -404,7 +422,20 @@ export const RadicalCardFig1: React.FC<RadicalCardFig1Props> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {onOpenCraftStudio && (
+              <button
+                type="button"
+                onClick={onOpenCraftStudio}
+                data-testid={`btn-radical-craft-${radical.id}`}
+                aria-label={`手工教具打印：${radical.name}`}
+                className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-semibold text-amber-900 bg-amber-50 border border-amber-200 hover:bg-amber-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                <Scissors className="h-3.5 w-3.5 text-amber-700" />
+                <span>手工教具打印</span>
+              </button>
+            )}
+
             {onPrintRadical && (
               <button
                 type="button"

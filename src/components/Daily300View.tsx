@@ -4,6 +4,7 @@ import {
   Check,
   CheckCircle2,
   Grid2x2,
+  History,
   List,
   ListChecks,
   Printer,
@@ -34,7 +35,6 @@ import {
 import { prefetchHanziBatch } from '../services/hanziDataClient';
 import { CharacterRowFig2, Fig2HeaderBanner } from './CharacterRowFig2';
 import { HanziSvgGlyph } from './HanziSvgGlyph';
-import { ModuleTheoryCard } from './ModuleTheoryCard';
 
 interface Daily300ViewProps {
   gridStyle: 'tianzige' | 'mizige';
@@ -52,6 +52,7 @@ interface Daily300ViewProps {
   onJumpToRadical: (radicalId: number) => void;
   onOpenPrintDaily300: (theme: DailyTheme | 'all' | 'unknown' | 'unmastered', skipRecognized?: boolean) => void;
   onOpenPrintCheckIn: () => void;
+  onOpenLearnedHistory?: () => void;
   onOpenPedagogyCenter: () => void;
 }
 
@@ -71,6 +72,7 @@ export const Daily300View: React.FC<Daily300ViewProps> = ({
   onJumpToRadical,
   onOpenPrintDaily300,
   onOpenPrintCheckIn,
+  onOpenLearnedHistory,
   onOpenPedagogyCenter,
 }) => {
   const [viewMode, setViewMode] = useState<'fig2' | 'wall'>('fig2');
@@ -225,12 +227,6 @@ export const Daily300View: React.FC<Daily300ViewProps> = ({
             <span>
               筛查已认(免复习) <strong className="text-emerald-700">{memorySummary.screenedKnownCount}</strong>
             </span>
-            <span aria-hidden="true" className="text-slate-300">
-              ·
-            </span>
-            <span>
-              已描红 <strong className="text-slate-800">{tracedInDailyCount}</strong>
-            </span>
           </div>
         </div>
 
@@ -258,6 +254,17 @@ export const Daily300View: React.FC<Daily300ViewProps> = ({
             <ListChecks className="h-3.5 w-3.5" />
             <span>快速筛查已认字</span>
           </button>
+          {onOpenLearnedHistory && (
+            <button
+              type="button"
+              onClick={onOpenLearnedHistory}
+              data-testid="daily-open-learned-history-btn"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:border-[#157A6E] hover:text-[#157A6E] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <History className="h-3.5 w-3.5" />
+              <span>往期学过的字</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onOpenPrintCheckIn}
@@ -272,16 +279,10 @@ export const Daily300View: React.FC<Daily300ViewProps> = ({
             className="inline-flex items-center gap-1.5 rounded-lg bg-[#157A6E] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#0F5E55] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Printer className="h-3.5 w-3.5" />
-            <span>{mastery === 'unknown' ? '打印不认识的字' : '打印当前字帖'}</span>
+            <span>{mastery === 'unknown' ? '打印不认识的字' : '打印识字卡'}</span>
           </button>
         </div>
       </div>
-
-      {/* Lightweight Collapsible Science & Pedagogy Note */}
-      <ModuleTheoryCard
-        moduleKey="daily300"
-        onOpenPedagogyCenter={onOpenPedagogyCenter}
-      />
 
       {/* Filters & View Mode Toolbar */}
       <div className="rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 space-y-3">
@@ -347,7 +348,6 @@ export const Daily300View: React.FC<Daily300ViewProps> = ({
                   },
                   { id: 'known', label: `全部已认 (${recognizedInDailyCount})` },
                   { id: 'all', label: '全部' },
-                  { id: 'traced', label: '已描红' },
                 ] as const
               ).map((m) => (
                 <button

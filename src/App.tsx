@@ -37,6 +37,7 @@ import {
   toggleStoryChecklistItem,
 } from './utils/storyEngine';
 import {
+  flagCharNeedsReview,
   recordAppLearnedChar,
   settleCompletedStory,
   toggleAppLearnedChar,
@@ -106,7 +107,7 @@ const NAV_ITEMS: Array<{ id: AppTab; label: string }> = [
   { id: 'radicals', label: '80偏旁' },
   { id: 'daily300', label: '800字库' },
   { id: 'reading', label: '识字阅读' },
-  { id: 'workshop', label: '拼写工坊' },
+  { id: 'workshop', label: '拼字工坊' },
   { id: 'cosmic', label: '识字游戏' },
 ];
 
@@ -615,6 +616,30 @@ export default function App() {
     setProgress((prev) => toggleAppLearnedChar(prev, char, 'practice', getTodayDateKey()));
   }, []);
 
+  const handleReinforceHistoryChar = useCallback(
+    (char: string, source: 'story' | 'cosmic' | 'practice') => {
+      setProgress((prev) => recordAppLearnedChar(prev, char, source, getTodayDateKey()));
+    },
+    []
+  );
+
+  const handleFlagCharNeedsReview = useCallback((char: string) => {
+    setProgress((prev) => flagCharNeedsReview(prev, char, getTodayDateKey()));
+  }, []);
+
+  const handleOpenStoryInReading = useCallback((storyId: string) => {
+    setActiveStoryId(storyId);
+    setReadingSubTab('bedtime');
+    setActiveTab('reading');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const handleOpenLearnedHistory = useCallback(() => {
+    setOverviewSubTab('history');
+    setActiveTab('overview');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
   const handleMarkTraced = useCallback((char: string) => {
     setProgress((prev) => {
       const todayKey = getTodayDateKey();
@@ -650,7 +675,7 @@ export default function App() {
 
   const handleNavigateTab = useCallback((tab: AppTab, subTab?: string) => {
     setActiveTab(tab);
-    if (tab === 'overview' && (subTab === 'roadmap' || subTab === 'pedagogy')) {
+    if (tab === 'overview' && (subTab === 'roadmap' || subTab === 'history' || subTab === 'pedagogy')) {
       setOverviewSubTab(subTab);
     } else if (
       tab === 'reading' &&
@@ -1392,6 +1417,9 @@ export default function App() {
             onPracticeChar={handlePracticeChar}
             onToggleRecognized={handleToggleRecognizedChar}
             onMarkRecognized={handleMarkRecognizedChar}
+            onReinforceChar={handleReinforceHistoryChar}
+            onFlagNeedsReview={handleFlagCharNeedsReview}
+            onOpenStory={handleOpenStoryInReading}
             onSpeakText={handleSpeakText}
             onOpenScreener={() => setScreenerOpen(true)}
             onOpenPhotoRecognize={() => handleOpenPhotoRecognize('auto')}
@@ -1455,6 +1483,7 @@ export default function App() {
             onJumpToRadical={(rid) => handleJumpToRadical(rid, false)}
             onOpenPrintDaily300={handleOpenPrintDaily300}
             onOpenPrintCheckIn={() => handleOpenPrintCheckIn('all')}
+            onOpenLearnedHistory={handleOpenLearnedHistory}
             onOpenPedagogyCenter={handleOpenPedagogyCenter}
           />
         )}
@@ -1554,7 +1583,7 @@ export default function App() {
             </button>
           </div>
           <p className="tabular-nums">
-            {cloudUser ? '已云端永久保存' : '仅存本机'}：{progress.masteredRadicals.length}/80 偏旁 · 已认识 {progress.recognizedChars.length} 字 · 已拼字 {progress.builtWordChars.length} 字 · 已描红 {progress.tracedChars.length} 字
+            {cloudUser ? '已云端永久保存' : '仅存本机'}：{progress.masteredRadicals.length}/80 偏旁 · 已认识 {progress.recognizedChars.length} 字 · 已拼字 {progress.builtWordChars.length} 字
           </p>
         </div>
       </footer>

@@ -12,6 +12,7 @@ import {
 import type { LearningProgress } from '../types/literacy';
 import { RADICALS_80, RADICAL_BY_ID } from '../data/radicals80';
 import {
+  buildPullStripRefillStrips,
   buildRadicalCraftEntries,
   getAllStemWheelOptions,
   type CraftPrintPageSpec,
@@ -36,6 +37,10 @@ interface RadicalCraftPrintModalProps {
   isOpen: boolean;
   batches: EpsonPrintBatch[];
   progress: LearningProgress;
+  customImages?: Record<string, string>;
+  hasPullStripItems?: boolean;
+  pullStripCombined?: boolean;
+  onTogglePullStripCombined?: (combine: boolean) => void;
   onClose: () => void;
 }
 
@@ -43,17 +48,25 @@ export const RadicalCraftPrintModal: React.FC<RadicalCraftPrintModalProps> = ({
   isOpen,
   batches,
   progress,
+  customImages = {},
+  hasPullStripItems = false,
+  pullStripCombined = true,
+  onTogglePullStripCombined,
   onClose,
 }) => {
   const [selectedBatchIdx, setSelectedBatchIdx] = useState<'all' | number>(
     batches.length > 1 ? 1 : 'all'
   );
   const [inkSaver, setInkSaver] = useState(false);
+  const [showEpsonDetails, setShowEpsonDetails] = useState(false);
   const [printNotice, setPrintNotice] = useState<{
     tone: 'info' | 'success';
     message: string;
   } | null>(null);
   const [printedBatchIds, setPrintedBatchIds] = useState<number[]>([]);
+  const [previewScale, setPreviewScale] = useState<number>(1);
+  const [naturalHeight, setNaturalHeight] = useState<number | null>(null);
+  const previewStageRef = useRef<HTMLDivElement>(null);
   const printableAreaRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -62,6 +75,28 @@ export const RadicalCraftPrintModal: React.FC<RadicalCraftPrintModalProps> = ({
     setPrintNotice(null);
     setPrintedBatchIds([]);
   }, [isOpen, batches]);
+
+  // Keep true 210mm A4 sheet proportionally fitted inside narrow preview panes (screen only; 1:1 untouched on print)
+  useEffect(() => {
+    if (!isOpen) return;
+    const A4_WIDTH_PX = 794; // 210mm at 96dpi
+    const updateScale = () => {
+      const stage = previewStageRef.current;
+      const printable = printableAreaRef.current;
+      if (stage) {
+        const available = Math.max(320, stage.clientWidth - 24);
+        setPreviewScale(available < A4_WIDTH_PX ? available / A4_WIDTH_PX : 1);
+      }
+      if (printable) {
+        setNaturalHeight(printable.scrollHeight);
+      }
+    };
+    updateScale();
+    const ro = new ResizeObserver(updateScale);
+    if (previewStageRef.current) ro.observe(previewStageRef.current);
+    if (printableAreaRef.current) ro.observe(printableAreaRef.current);
+    return () => ro.disconnect();
+  }, [isOpen, batches, selectedBatchIdx]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -204,9 +239,18 @@ export const RadicalCraftPrintModal: React.FC<RadicalCraftPrintModalProps> = ({
     const entries = buildRadicalCraftEntries(radical, progress, {
       maxCount: spec.craftType === 'magnet-sticker' ? 8 : 6,
       prioritizeUnknown: spec.prioritizeUnknown,
+      selectedChars: spec.selectedChars,
     });
 
     if (spec.craftType === 'pull-strip') {
+      const refillStrips =
+        spec.componentRole === 'refill-strips'
+          ? buildPullStripRefillStrips(radical, progress, {
+              maxStrips: 4,
+              prioritizeUnknown: spec.prioritizeUnknown,
+              selectedChars: spec.selectedChars,
+            })
+          : undefined;
       return (
         <PullStripComponentPrintPage
           key={spec.pageId}
@@ -215,6 +259,8 @@ export const RadicalCraftPrintModal: React.FC<RadicalCraftPrintModalProps> = ({
           themeId={spec.themeId}
           material={batch.material}
           componentRole={spec.componentRole}
+          refillStrips={refillStrips}
+          customImages={customImages}
           pageIndex={pageIndex}
           totalPages={totalPages}
           batchLabel={batchLabel}
@@ -232,6 +278,7 @@ export const RadicalCraftPrintModal: React.FC<RadicalCraftPrintModalProps> = ({
           radicalEntries={entries}
           themeId={spec.themeId}
           material={batch.material}
+          customImages={customImages}
           pageIndex={pageIndex}
           totalPages={totalPages}
           batchLabel={batchLabel}
@@ -280,25 +327,44 @@ export const RadicalCraftPrintModal: React.FC<RadicalCraftPrintModalProps> = ({
     >
       {/* Top Control Bar (hidden on paper) */}
       <div className="no-print sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
-        <div className="mx-auto max-w-[1040px] px-4 py-3 space-y-3">
+        <div className="mx-auto max-w-[1040px] px-4 py-2.5 space-y-2">
           {/* Row 1: Title + Primary Actions */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="h-9 w-9 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-center shrink-0">
-                <Printer className="h-5 w-5 text-[#157A6E]" />
+              <div className="h-8 w-8 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-center shrink-0">
+                <Printer className="h-4 w-4 text-[#157A6E]" />
               </div>
               <div className="min-w-0">
-                <h2 className="text-base font-bold text-slate-900 truncate">
-                  Epson L4266 多组件分材质打印台（{batches.length} 种材质 · {totalAllPages} 张独立组件 A4）
+                <h2 className="text-sm sm:text-base font-bold text-slate-900 truncate">
+                  Epson L4266 教具打印台（{batches.length} 种纸材 · 共 {totalAllPages} 页 A4）
                 </h2>
-                <p className="text-xs text-slate-500 truncate">
-                  每个玩具的「组件①」与「组件②」已拆分为 1:1 实寸独立页面，请勾选「100% 实际大小」打印
+                <p className="text-[11px] text-slate-500 truncate">
+                  1:1 毫米实寸排版 · 抽拉卡支持同页 1 张 A4 合打，打印请勾选「100% 实际大小」
                 </p>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 bg-slate-100 rounded-lg px-2.5 py-2 cursor-pointer">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              {hasPullStripItems && onTogglePullStripCombined && (
+                <label
+                  data-testid="modal-toggle-pullstrip-combine"
+                  className={`inline-flex items-center gap-1.5 text-xs font-semibold rounded-lg border px-2.5 py-1.5 cursor-pointer transition-colors ${
+                    pullStripCombined
+                      ? 'border-teal-300 bg-teal-50 text-teal-900'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={pullStripCombined}
+                    onChange={(e) => onTogglePullStripCombined(e.target.checked)}
+                    className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+                  />
+                  <span>抽拉卡同页合打（1页）</span>
+                </label>
+              )}
+
+              <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 bg-slate-100 rounded-lg px-2.5 py-1.5 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={inkSaver}
@@ -311,7 +377,7 @@ export const RadicalCraftPrintModal: React.FC<RadicalCraftPrintModalProps> = ({
               <button
                 type="button"
                 onClick={handleDownloadStandalone}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
               >
                 <Download className="h-3.5 w-3.5" />
                 <span>下载独立打印文件</span>
@@ -321,12 +387,14 @@ export const RadicalCraftPrintModal: React.FC<RadicalCraftPrintModalProps> = ({
                 type="button"
                 onClick={handleTriggerPrint}
                 data-testid="epson-batch-print-btn"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#157A6E] px-4 py-2 text-xs font-semibold text-white hover:bg-[#0F5E55] cursor-pointer"
+                className="inline-flex items-center gap-1.5 rounded-lg bg-[#157A6E] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#0F5E55] cursor-pointer"
               >
-                <Printer className="h-4 w-4" />
+                <Printer className="h-3.5 w-3.5" />
                 <span>
                   {activeSingleBatch
-                    ? `打印第 ${activeSingleBatch.batchIndex} 批（${activeSingleBatch.pages.length}页）`
+                    ? batches.length === 1
+                      ? `立即打印（${activeSingleBatch.pages.length}页）`
+                      : `打印第 ${activeSingleBatch.batchIndex} 批（${activeSingleBatch.pages.length}页）`
                     : `打印全部（${flattenedPages.length}页）`}
                 </span>
               </button>
@@ -335,61 +403,61 @@ export const RadicalCraftPrintModal: React.FC<RadicalCraftPrintModalProps> = ({
                 type="button"
                 onClick={onClose}
                 aria-label="关闭打印预览"
-                className="inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
+                className="inline-flex items-center justify-center rounded-lg border border-slate-200 p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 cursor-pointer"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
           </div>
 
-          {/* Row 2: Material Batch Switcher Tabs */}
-          <div
-            className="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100"
-            role="tablist"
-            aria-label="按材质分批打印切换"
-          >
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 mr-1">
-              <Layers className="h-3.5 w-3.5" />
-              <span>分批装纸：</span>
-            </span>
+          {/* Row 2: Material Batch Switcher Tabs (only shown when multiple batches exist, or compact single-batch strip) */}
+          {batches.length > 1 && (
+            <div
+              className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100"
+              role="tablist"
+              aria-label="按材质分批打印切换"
+            >
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-slate-500 mr-1">
+                <Layers className="h-3.5 w-3.5" />
+                <span>分批装纸：</span>
+              </span>
 
-            {batches.map((batch) => {
-              const selected = selectedBatchIdx === batch.batchIndex;
-              const isDone = printedBatchIds.includes(batch.batchIndex);
-              return (
-                <button
-                  key={batch.material.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={selected}
-                  data-testid={`epson-batch-tab-${batch.material.id}`}
-                  onClick={() => setSelectedBatchIdx(batch.batchIndex)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${
-                    selected
-                      ? `${batch.material.borderClass} ${batch.material.bgClass} ${batch.material.textClass} shadow-xs`
-                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  <span
-                    className="h-2 w-2 rounded-full shrink-0"
-                    style={{ backgroundColor: batch.material.accentHex }}
-                  />
-                  <span>
-                    第 {batch.batchIndex} 批 · {batch.material.shortName}（{batch.pages.length}页）
-                  </span>
-                  {isDone && <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />}
-                </button>
-              );
-            })}
+              {batches.map((batch) => {
+                const selected = selectedBatchIdx === batch.batchIndex;
+                const isDone = printedBatchIds.includes(batch.batchIndex);
+                return (
+                  <button
+                    key={batch.material.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    data-testid={`epson-batch-tab-${batch.material.id}`}
+                    onClick={() => setSelectedBatchIdx(batch.batchIndex)}
+                    className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold transition-all cursor-pointer ${
+                      selected
+                        ? `${batch.material.borderClass} ${batch.material.bgClass} ${batch.material.textClass} shadow-xs`
+                        : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full shrink-0"
+                      style={{ backgroundColor: batch.material.accentHex }}
+                    />
+                    <span>
+                      第 {batch.batchIndex} 批 · {batch.material.shortName}（{batch.pages.length}页）
+                    </span>
+                    {isDone && <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />}
+                  </button>
+                );
+              })}
 
-            {batches.length > 1 && (
               <button
                 type="button"
                 role="tab"
                 aria-selected={selectedBatchIdx === 'all'}
                 data-testid="epson-batch-tab-all"
                 onClick={() => setSelectedBatchIdx('all')}
-                className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors cursor-pointer ${
+                className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition-colors cursor-pointer ${
                   selectedBatchIdx === 'all'
                     ? 'border-slate-800 bg-slate-900 text-white'
                     : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
@@ -397,65 +465,71 @@ export const RadicalCraftPrintModal: React.FC<RadicalCraftPrintModalProps> = ({
               >
                 全部材质总览（{totalAllPages}页）
               </button>
-            )}
-          </div>
+            </div>
+          )}
 
-          {/* Row 3: Exact Epson L4266 Paper Loading & Driver Instructions */}
+          {/* Row 3: Compact Epson L4266 Paper Loading Guide (expandable so A4 page is immediately visible!) */}
           {activeSingleBatch ? (
             <div
-              className={`rounded-xl border-2 ${activeSingleBatch.material.borderClass} ${activeSingleBatch.material.bgClass} px-3.5 py-2.5 text-xs`}
+              className={`rounded-xl border ${activeSingleBatch.material.borderClass} ${activeSingleBatch.material.bgClass} px-3 py-1.5 text-xs`}
               data-testid="epson-active-batch-guide"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 font-bold text-slate-900">
+                <div className="flex flex-wrap items-center gap-2 font-bold text-slate-900">
                   <span
                     className="inline-flex items-center rounded px-2 py-0.5 text-[11px] font-extrabold text-white"
                     style={{ backgroundColor: activeSingleBatch.material.accentHex }}
                   >
-                    当前请装纸：{activeSingleBatch.material.fullName}
+                    装纸：{activeSingleBatch.material.shortName}
                   </span>
-                  <span className="text-slate-600 font-medium">
-                    包含零件：{activeSingleBatch.pages.map((p) => `${p.componentCode}${p.componentName}`).join('、')}
+                  <span className="text-[11px] text-slate-700 font-medium">
+                    {activeSingleBatch.material.driverPaperType} · {activeSingleBatch.material.duplexAdvice}
                   </span>
                 </div>
-                <span className="text-[11px] font-semibold text-slate-700">
-                  务必选「100% 实际大小」+ 勾选「背景图形」
-                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowEpsonDetails((prev) => !prev)}
+                  className="text-[11px] font-semibold text-teal-800 hover:underline cursor-pointer"
+                >
+                  {showEpsonDetails ? '收起装纸说明' : '查看 Epson 装纸与裁剪详情'}
+                </button>
               </div>
 
-              <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[11px] text-slate-700">
-                <div className="rounded-lg bg-white/80 px-2.5 py-1.5 border border-slate-200/70">
-                  <div className="font-bold text-slate-900">① 进纸托盘</div>
-                  <div className="mt-0.5">{activeSingleBatch.material.feedTray}</div>
-                </div>
-                <div className="rounded-lg bg-white/80 px-2.5 py-1.5 border border-slate-200/70">
-                  <div className="font-bold text-slate-900">② 驱动纸张类型</div>
-                  <div className="mt-0.5">{activeSingleBatch.material.driverPaperType}</div>
-                </div>
-                <div className="rounded-lg bg-white/80 px-2.5 py-1.5 border border-slate-200/70">
-                  <div className="font-bold text-slate-900">③ 打印质量与单双面</div>
-                  <div className="mt-0.5">
-                    质量：{activeSingleBatch.material.printQuality} ·{' '}
-                    {activeSingleBatch.material.duplexAdvice}
+              {showEpsonDetails && (
+                <div className="mt-2 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[11px] text-slate-700">
+                  <div className="rounded-lg bg-white/80 px-2.5 py-1.5 border border-slate-200/70">
+                    <div className="font-bold text-slate-900">① 进纸托盘</div>
+                    <div className="mt-0.5">{activeSingleBatch.material.feedTray}</div>
+                  </div>
+                  <div className="rounded-lg bg-white/80 px-2.5 py-1.5 border border-slate-200/70">
+                    <div className="font-bold text-slate-900">② 驱动纸张类型</div>
+                    <div className="mt-0.5">{activeSingleBatch.material.driverPaperType}</div>
+                  </div>
+                  <div className="rounded-lg bg-white/80 px-2.5 py-1.5 border border-slate-200/70">
+                    <div className="font-bold text-slate-900">③ 打印质量与单双面</div>
+                    <div className="mt-0.5">
+                      质量：{activeSingleBatch.material.printQuality} ·{' '}
+                      {activeSingleBatch.material.duplexAdvice}
+                    </div>
+                  </div>
+                  <div className="rounded-lg bg-white/80 px-2.5 py-1.5 border border-slate-200/70">
+                    <div className="font-bold text-slate-900 flex items-center gap-1">
+                      <Scissors className="h-3 w-3 text-slate-600" />
+                      <span>④ 晾干与裁剪提示</span>
+                    </div>
+                    <div className="mt-0.5">{activeSingleBatch.material.dryTip}</div>
                   </div>
                 </div>
-                <div className="rounded-lg bg-white/80 px-2.5 py-1.5 border border-slate-200/70">
-                  <div className="font-bold text-slate-900 flex items-center gap-1">
-                    <Scissors className="h-3 w-3 text-slate-600" />
-                    <span>④ 晾干与裁剪提示</span>
-                  </div>
-                  <div className="mt-0.5">{activeSingleBatch.material.dryTip}</div>
-                </div>
-              </div>
+              )}
             </div>
           ) : (
-            <div className="rounded-xl border border-amber-300 bg-amber-50/80 px-3.5 py-2.5 text-xs text-amber-950 flex items-start gap-2">
+            <div className="rounded-xl border border-amber-300 bg-amber-50/80 px-3 py-1.5 text-xs text-amber-950 flex items-start gap-2">
               <AlertCircle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
               <div>
                 <strong>多材质混排提示：</strong>
                 当前总览包含 <strong>{batches.length} 种不同纸材</strong>（
                 {batches.map((b) => `${b.material.shortName} ${b.pages.length}页`).join(' + ')}
-                ）。因 Epson L4266 只有一个后进纸口，强烈建议点击上方<strong>「第 1 批」「第 2 批」</strong>标签，按纸材分批装纸打印！
+                ），建议按上方批次标签分批装纸打印。
               </div>
             </div>
           )}
@@ -475,16 +549,44 @@ export const RadicalCraftPrintModal: React.FC<RadicalCraftPrintModalProps> = ({
         </div>
       </div>
 
-      {/* Printable 1:1 Millimeter A4 Component Pages */}
+      {/* Printable 1:1 Millimeter A4 Component Pages (auto-fitted on narrow screens; 100% 1:1 on paper) */}
       <div
-        ref={printableAreaRef}
-        className={`mx-auto max-w-[860px] px-4 py-6 space-y-6 print:max-w-none print:p-0 print:space-y-0 ${
-          inkSaver ? 'ink-saver-mode' : ''
-        }`}
+        ref={previewStageRef}
+        className="w-full px-3 sm:px-4 py-5 print:p-0"
       >
-        {flattenedPages.map(({ spec, batch, pageNumber }) =>
-          renderPage(spec, batch, pageNumber, flattenedPages.length)
-        )}
+        <div
+          className="mx-auto print:w-auto! print:h-auto!"
+          style={
+            previewScale < 1
+              ? {
+                  width: `${Math.round(794 * previewScale)}px`,
+                  height: naturalHeight ? `${Math.ceil(naturalHeight * previewScale)}px` : undefined,
+                }
+              : { width: '210mm' }
+          }
+        >
+          <div
+            className="print:transform-none! print:w-auto!"
+            style={
+              previewScale < 1
+                ? {
+                    width: '794px',
+                    transform: `scale(${previewScale})`,
+                    transformOrigin: 'top left',
+                  }
+                : undefined
+            }
+          >
+            <div
+              ref={printableAreaRef}
+              className={`space-y-6 print:space-y-0 ${inkSaver ? 'ink-saver-mode' : ''}`}
+            >
+              {flattenedPages.map(({ spec, batch, pageNumber }) =>
+                renderPage(spec, batch, pageNumber, flattenedPages.length)
+              )}
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

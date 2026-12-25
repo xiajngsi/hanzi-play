@@ -1,5 +1,17 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { BookOpen, Camera, FileArchive, ListChecks, Printer, Scissors, Search, Volume2, X } from 'lucide-react';
+import {
+  BookOpen,
+  Camera,
+  FileArchive,
+  GitCompareArrows,
+  ListChecks,
+  Printer,
+  Scissors,
+  Search,
+  Sparkles,
+  Volume2,
+  X,
+} from 'lucide-react';
 import type {
   LearningProgress,
   RadicalCategory,
@@ -14,9 +26,10 @@ import { prefetchHanziBatch } from '../services/hanziDataClient';
 import { makeIllustrationKey } from '../services/illustrationStore';
 import { RadicalCardFig1 } from './RadicalCardFig1';
 import { CharacterRowFig2, Fig2HeaderBanner } from './CharacterRowFig2';
-import { ModuleTheoryCard } from './ModuleTheoryCard';
 import { RadicalMicroReadingPanel } from './RadicalMicroReadingPanel';
 import { RadicalCraftStudioView } from './RadicalCraftStudioView';
+import { ConfusableRadicalsPanel } from './ConfusableRadicalsPanel';
+import { RadicalQuizPanel } from './RadicalQuizPanel';
 
 interface RadicalsViewProps {
   progress: LearningProgress;
@@ -92,7 +105,7 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
   onOpenBedtimeStory,
   onOpenPedagogyCenter,
 }) => {
-  const [subTab, setSubTab] = useState<'catalog' | 'crafts'>('catalog');
+  const [subTab, setSubTab] = useState<'catalog' | 'confusable' | 'quiz' | 'crafts'>('catalog');
   const [craftRadicalId, setCraftRadicalId] = useState<number | null>(null);
   const [sortMode, setSortMode] = useState<'featured' | 'patent'>('featured');
   const [search, setSearch] = useState('');
@@ -264,12 +277,12 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
         </div>
       </div>
 
-      {/* Sub-tab Switcher inside 80偏旁: Catalog vs DIY Craft & Multi-Material Print Studio */}
+      {/* Sub-tab Switcher inside 80偏旁: Catalog / Confusable / Quiz / Crafts */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3">
         <div
           role="tablist"
           aria-label="80偏旁视图切换"
-          className="inline-flex items-center p-1 rounded-xl bg-slate-100"
+          className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100"
         >
           <button
             type="button"
@@ -277,13 +290,43 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
             aria-selected={subTab === 'catalog'}
             data-testid="radicals-subtab-catalog"
             onClick={() => setSubTab('catalog')}
-            className={`px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+            className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               subTab === 'catalog'
                 ? 'bg-white text-[#157A6E] shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            80偏旁图解教程
+            80偏旁图解
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'confusable'}
+            data-testid="radicals-subtab-confusable"
+            onClick={() => setSubTab('confusable')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              subTab === 'confusable'
+                ? 'bg-white text-[#157A6E] shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <GitCompareArrows className="h-3.5 w-3.5" />
+            <span>易混偏旁辨析</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={subTab === 'quiz'}
+            data-testid="radicals-subtab-quiz"
+            onClick={() => setSubTab('quiz')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+              subTab === 'quiz'
+                ? 'bg-white text-[#157A6E] shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            <span>偏旁小闯关</span>
           </button>
           <button
             type="button"
@@ -291,21 +334,25 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
             aria-selected={subTab === 'crafts'}
             data-testid="radicals-subtab-crafts"
             onClick={() => setSubTab('crafts')}
-            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer ${
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               subTab === 'crafts'
                 ? 'bg-white text-[#157A6E] shadow-xs'
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
             <Scissors className="h-3.5 w-3.5" />
-            <span>偏旁手工教具打印（抽拉卡 / 转盘 / 磁贴）</span>
+            <span>手工教具打印</span>
           </button>
         </div>
 
         <span className="text-xs text-slate-500">
           {subTab === 'crafts'
-            ? '适配 Epson L4266 · 支持 250g白卡 / 180g轻卡 / 不干胶 / A4软磁片分材质打印'
-            : '点开任意偏旁可一键制作专属抽拉卡与识字转盘'}
+            ? '适配 Epson L4266 · 支持抽拉卡 1 页合打 / 4 条替换拉条 / 转盘 / 磁贴'
+            : subTab === 'confusable'
+              ? '12 组最易写错偏旁对比口诀 + 1 键打印 A4 速查表'
+              : subTab === 'quiz'
+                ? '看偏旁猜生字 + 听音找偏旁 · 2 分钟检验迁移识字力'
+                : '点开任意偏旁可展开图 2 双色拆解或制作专属抽拉卡'}
         </span>
       </div>
 
@@ -313,17 +360,19 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
         <RadicalCraftStudioView
           progress={progress}
           initialRadicalId={craftRadicalId}
+          customImages={customImages}
           onSpeakText={onSpeakText}
           onDownloadAllRadicals={onDownloadAllRadicals}
         />
+      ) : subTab === 'confusable' ? (
+        <ConfusableRadicalsPanel onSpeakText={onSpeakText} />
+      ) : subTab === 'quiz' ? (
+        <RadicalQuizPanel
+          masteredRadicals={Array.from(masteredRadicals)}
+          onSpeakText={onSpeakText}
+        />
       ) : (
         <>
-          {/* Lightweight Collapsible Science & Patent Note */}
-          <ModuleTheoryCard
-            moduleKey="radicals"
-            onOpenPedagogyCenter={onOpenPedagogyCenter}
-          />
-
           {/* Filter & Sort Toolbar */}
           <div className="rounded-xl border border-slate-200 bg-white p-3.5 sm:p-4 space-y-3">
         <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
@@ -554,6 +603,11 @@ export const RadicalsView: React.FC<RadicalsViewProps> = ({
                   }
                   onPracticeChar={onPracticeChar}
                   onPrintRadical={() => onPrintSingleRadical(radical.id)}
+                  onOpenCraftStudio={() => {
+                    setCraftRadicalId(radical.id);
+                    setSubTab('crafts');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                  }}
                   onRegenerateImage={(slot) => onRegenerateImage(radical, slot)}
                   onResetImage={(slot) => onResetImage(radical.id, slot)}
                 />

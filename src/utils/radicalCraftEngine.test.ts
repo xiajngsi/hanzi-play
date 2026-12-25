@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { RADICALS_80 } from '../data/radicals80';
 import {
+  buildPullStripRefillStrips,
   buildRadicalCraftEntries,
   buildRecommendedMultiMaterialPack,
   createDefaultCraftQueueItem,
@@ -101,38 +102,47 @@ test('every craft type defines 2 separate physical components with dimension spe
   }
 });
 
-test('planEpsonPrintBatches splits ALL 5 toys into 10 dedicated 1:1 component pages grouped into 3 Epson material batches', () => {
+test('planEpsonPrintBatches combines pull-strip onto 1 A4 sheet by default and splits other 4 toys into dedicated 1:1 sheets across 3 Epson material batches', () => {
   const waterId = RADICALS_80.find((r) => r.symbol === '氵')!.id;
   const pack = buildRecommendedMultiMaterialPack(waterId, 'stem-gong');
   const batches = planEpsonPrintBatches(pack);
 
-  // 5 toys x 2 physical components = 10 dedicated A4 component pages:
+  // 5 toys -> 9 A4 pages across 3 Epson material batches:
   // - 250g white cardstock (7 pages):
-  //   pull-strip part-a (底卡) + radical-wheel part-a/b + stem-wheel part-a/b + flip-peek part-b (底板) + magnet-sticker part-a (底板)
-  // - 180g light cardstock (2 pages):
-  //   pull-strip part-b (抽拉长条) + flip-peek part-a (翻门盖板)
+  //   pull-strip combined (底卡+长条同页) + radical-wheel part-a/b + stem-wheel part-a/b + flip-peek part-b + magnet-sticker part-a
+  // - 180g light cardstock (1 page):
+  //   flip-peek part-a (翻门盖板)
   // - A4 magnetic sheet (1 page):
   //   magnet-sticker part-b (软磁拼字块)
   assert.equal(batches.length, 3);
   assert.equal(batches[0].material.id, 'cardstock-250');
   assert.equal(batches[0].pages.length, 7);
   assert.equal(batches[1].material.id, 'cardstock-180');
-  assert.equal(batches[1].pages.length, 2);
+  assert.equal(batches[1].pages.length, 1);
   assert.equal(batches[2].material.id, 'magnetic-sheet');
   assert.equal(batches[2].pages.length, 1);
 
-  const pullBase = batches[0].pages.find((p) => p.craftType === 'pull-strip');
-  const pullStrip = batches[1].pages.find((p) => p.craftType === 'pull-strip');
-  assert.equal(pullBase?.componentRole, 'part-a');
-  assert.equal(pullStrip?.componentRole, 'part-b');
+  const pullCombined = batches[0].pages.find((p) => p.craftType === 'pull-strip');
+  assert.equal(pullCombined?.componentRole, 'combined');
 
   for (const b of batches) {
     assert.ok(EPSON_L4266_MATERIALS[b.material.id].feedTray.includes('后进纸'));
   }
 });
 
-test('parents can reprint ONLY Component B (e.g. a fresh pull-strip) without reprinting Component A', () => {
+test('parents can explicitly split pull-strip onto 2 different materials or reprint ONLY Component B', () => {
   const sunId = RADICALS_80.find((r) => r.symbol === '日')!.id;
+
+  const splitItem = createDefaultCraftQueueItem('pull-strip', sunId, {
+    combineOnSinglePage: false,
+    partAMaterialId: 'cardstock-250',
+    partBMaterialId: 'cardstock-180',
+  });
+  const splitBatches = planEpsonPrintBatches([splitItem]);
+  assert.equal(splitBatches.length, 2);
+  assert.equal(splitBatches[0].pages[0].componentRole, 'part-a');
+  assert.equal(splitBatches[1].pages[0].componentRole, 'part-b');
+
   const stripOnlyItem = createDefaultCraftQueueItem('pull-strip', sunId, {
     includePartA: false,
     includePartB: true,
@@ -145,3 +155,36 @@ test('parents can reprint ONLY Component B (e.g. a fresh pull-strip) without rep
   assert.equal(batches[0].pages[0].componentRole, 'part-b');
   assert.ok(getFeaturedCraftRadicals().length === 80);
 });
+
+test('pull-strip honors custom selectedChars order and builds 4-strip A4 refill sheet', () => {
+  const water = RADICALS_80.find((r) => r.symbol === '氵')!;
+  const picked = buildRadicalCraftEntries(water, EMPTY_PROGRESS, {
+    maxCount: 6,
+    selectedChars: ['清', '河', '汗'],
+  });
+  assert.deepEqual(
+    picked.map((e) => e.char),
+    ['清', '河', '汗']
+  );
+
+  const refillRows = buildPullStripRefillStrips(water, EMPTY_PROGRESS, {
+    maxStrips: 4,
+    selectedChars: ['清', '河', '汗'],
+  });
+  assert.equal(refillRows.length, 4);
+  assert.equal(refillRows[0].entries[0].char, '清');
+  assert.equal(refillRows[0].entries[1].char, '河');
+
+  const refillItem = createDefaultCraftQueueItem('pull-strip', water.id, {
+    refillStripsMode: true,
+    partBMaterialId: 'cardstock-180',
+    selectedChars: ['清', '河', '汗'],
+  });
+  const refillBatches = planEpsonPrintBatches([refillItem]);
+  assert.equal(refillBatches.length, 1);
+  assert.equal(refillBatches[0].material.id, 'cardstock-180');
+  assert.equal(refillBatches[0].pages.length, 1);
+  assert.equal(refillBatches[0].pages[0].componentRole, 'refill-strips');
+  assert.deepEqual(refillBatches[0].pages[0].selectedChars, ['清', '河', '汗']);
+});
+

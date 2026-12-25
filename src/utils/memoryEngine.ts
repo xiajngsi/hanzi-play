@@ -293,6 +293,47 @@ export function toggleAppLearnedChar(
   return recordAppLearnedChar(progress, char, source, todayKey);
 }
 
+/**
+ * Flags a previously learned (or previously screened) character as forgotten / rusty
+ * during parent review: marks `needsExtraReview: true`, schedules it immediately due
+ * for the next story & game, and removes it from `recognizedChars` until reinforced.
+ */
+export function flagCharNeedsReview(
+  progress: LearningProgress,
+  char: string,
+  todayKey: string = getTodayDateKey()
+): LearningProgress {
+  if (char.length !== 1) return progress;
+  const currentStoryCount = progress.completedStoryCount ?? 0;
+  const nextMemory: Record<string, CharMemoryRecord> = { ...(progress.charMemory ?? {}) };
+  const existing = nextMemory[char];
+
+  nextMemory[char] = {
+    char,
+    stage: 1,
+    exposures: Math.max(1, existing?.exposures ?? 1),
+    lastReadStoryCount: currentStoryCount,
+    lastReviewedAt: todayKey,
+    nextDueStoryCount: currentStoryCount + 1,
+    nextDueDate: todayKey,
+    needsExtraReview: true,
+    source:
+      existing?.source && existing.source !== 'manual' ? existing.source : 'story',
+  };
+
+  const nextMistakes = progress.mistakeChars.includes(char)
+    ? progress.mistakeChars
+    : [...progress.mistakeChars, char];
+
+  return {
+    ...progress,
+    recognizedChars: progress.recognizedChars.filter((c) => c !== char),
+    mistakeChars: nextMistakes,
+    charMemory: nextMemory,
+    checkInDates: recordActivityDate(progress.checkInDates, todayKey),
+  };
+}
+
 export interface StorySettlementSummary {
   issueNumber: number;
   newlyLearnedChars: string[];

@@ -22,6 +22,7 @@ import {
 import {
   buildRadicalCraftEntries,
   buildRecommendedMultiMaterialPack,
+  canCombineCraftOnSinglePage,
   countUnlearnedInRadicalForCraft,
   createDefaultCraftQueueItem,
   EPSON_L4266_MATERIALS,
@@ -35,7 +36,6 @@ import {
   type EpsonMaterialId,
   type RadicalCraftType,
 } from '../utils/radicalCraftEngine';
-import { CraftMascotSvg } from './CraftCartoonArt';
 import {
   FlipPeekInteractivePreview,
   MagnetStickerInteractivePreview,
@@ -44,9 +44,17 @@ import {
 } from './RadicalCraftArtwork';
 import { RadicalCraftPrintModal } from './RadicalCraftPrintModal';
 
+const MONTESSORI_PALETTE_LABELS: Record<CraftToyThemeId, { title: string; desc: string }> = {
+  'auto-animal': { title: '青瓷雅致', desc: '随偏旁意象自动配色' },
+  'beatbox': { title: '紫藤书卷', desc: '沉静绛紫高对比楷体' },
+  'dino-adventure': { title: '松烟森绿', desc: '柔和护眼自然森绿风' },
+  'magic-train': { title: '暖杏晨光', desc: '亲切米杏橘暖启蒙风' },
+};
+
 interface RadicalCraftStudioViewProps {
   progress: LearningProgress;
   initialRadicalId?: number | null;
+  customImages?: Record<string, string>;
   onSpeakText: (text: string) => void;
   onDownloadAllRadicals?: () => void;
 }
@@ -54,6 +62,7 @@ interface RadicalCraftStudioViewProps {
 export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
   progress,
   initialRadicalId,
+  customImages = {},
   onSpeakText,
   onDownloadAllRadicals,
 }) => {
@@ -69,10 +78,12 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
   const [soundEnabled, setSoundEnabled] = useState<boolean>(true);
   const [prioritizeUnknown, setPrioritizeUnknown] = useState<boolean>(true);
   const [showAllRadicals, setShowAllRadicals] = useState<boolean>(false);
+  const [customSelectedChars, setCustomSelectedChars] = useState<string[]>([]);
 
   // Per-component Epson L4266 paper materials & inclusion toggles (for ALL 5 toys!)
   const [includePartA, setIncludePartA] = useState<boolean>(true);
   const [includePartB, setIncludePartB] = useState<boolean>(true);
+  const [combineOnSinglePage, setCombineOnSinglePage] = useState<boolean>(true);
   const [partAMaterialId, setPartAMaterialId] = useState<EpsonMaterialId>(
     RADICAL_CRAFT_META['pull-strip'].components[0].defaultMaterial
   );
@@ -112,6 +123,10 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
     }
   }, [initialRadicalId]);
 
+  useEffect(() => {
+    setCustomSelectedChars([]);
+  }, [selectedRadicalId]);
+
   const activeRadical = useMemo(
     () => RADICAL_BY_ID.get(selectedRadicalId) ?? RADICALS_80[0],
     [selectedRadicalId]
@@ -122,14 +137,37 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
   const partAMaterial = EPSON_L4266_MATERIALS[partAMaterialId];
   const partBMaterial = EPSON_L4266_MATERIALS[partBMaterialId];
 
+  const availablePullStripPool = useMemo(
+    () =>
+      buildRadicalCraftEntries(activeRadical, progress, {
+        maxCount: 24,
+        prioritizeUnknown,
+      }),
+    [activeRadical, progress, prioritizeUnknown]
+  );
+
   const radicalEntries = useMemo(
     () =>
       buildRadicalCraftEntries(activeRadical, progress, {
         maxCount: craftType === 'magnet-sticker' ? 8 : 6,
         prioritizeUnknown,
+        selectedChars:
+          craftType === 'pull-strip' && customSelectedChars.length > 0
+            ? customSelectedChars
+            : undefined,
       }),
-    [activeRadical, progress, craftType, prioritizeUnknown]
+    [activeRadical, progress, craftType, prioritizeUnknown, customSelectedChars]
   );
+
+  const handleToggleCustomChar = (ch: string) => {
+    setCustomSelectedChars((prev) => {
+      if (prev.includes(ch)) {
+        return prev.filter((item) => item !== ch);
+      }
+      if (prev.length >= 6) return prev;
+      return [...prev, ch];
+    });
+  };
 
   const stemOptions = useMemo(
     () => getAllStemWheelOptions(progress, prioritizeUnknown),
@@ -157,18 +195,28 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
     const [nextA, nextB] = RADICAL_CRAFT_META[nextType].components;
     setIncludePartA(true);
     setIncludePartB(true);
+    setCombineOnSinglePage(canCombineCraftOnSinglePage(nextType));
     setPartAMaterialId(nextA.defaultMaterial);
     setPartBMaterialId(nextB.defaultMaterial);
   };
+
+  const supportsCombine = canCombineCraftOnSinglePage(craftType);
+  const effectiveCombined =
+    supportsCombine && includePartA && includePartB && combineOnSinglePage && partAMaterialId === partBMaterialId;
 
   const buildCurrentItem = (): CraftPrintQueueItem =>
     createDefaultCraftQueueItem(craftType, selectedRadicalId, {
       themeId: selectedThemeId,
       stemId: craftType === 'stem-wheel' ? selectedStemId : undefined,
       partAMaterialId,
-      partBMaterialId,
+      partBMaterialId: effectiveCombined ? partAMaterialId : partBMaterialId,
       includePartA,
       includePartB,
+      combineOnSinglePage: supportsCombine ? combineOnSinglePage : false,
+      selectedChars:
+        craftType === 'pull-strip' && customSelectedChars.length > 0
+          ? customSelectedChars
+          : undefined,
       prioritizeUnknown,
     });
 
@@ -178,8 +226,7 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
     if (!canQueueCurrent) return;
     const item = buildCurrentItem();
     setPrintQueue((prev) => [...prev, item]);
-    const themeLabel =
-      CRAFT_THEME_OPTIONS.find((t) => t.id === selectedThemeId)?.shortName ?? '卡通主题';
+    const themeLabel = MONTESSORI_PALETTE_LABELS[selectedThemeId]?.title ?? '蒙氏配色';
     const label =
       craftType === 'stem-wheel'
         ? activeStem.title
@@ -200,6 +247,20 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
     setPrintModalOpen(true);
   };
 
+  const handlePrintPullStripRefillSheet = () => {
+    const refillItem = createDefaultCraftQueueItem('pull-strip', selectedRadicalId, {
+      id: `refill-${selectedRadicalId}-${Date.now()}`,
+      themeId: selectedThemeId,
+      partAMaterialId: partBMaterialId,
+      partBMaterialId,
+      refillStripsMode: true,
+      selectedChars: customSelectedChars.length > 0 ? customSelectedChars : undefined,
+      prioritizeUnknown,
+    });
+    setSinglePrintOverride([refillItem]);
+    setPrintModalOpen(true);
+  };
+
   const handleOpenBatchPrint = () => {
     if (totalQueuePages === 0) return;
     setSinglePrintOverride(null);
@@ -213,8 +274,9 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
       selectedThemeId
     );
     setPrintQueue(pack);
+    const totalPages = planEpsonPrintBatches(pack).reduce((s, b) => s + b.pages.length, 0);
     setJustAddedNotice(
-      `已生成「${activeRadical.symbol} ${activeRadical.name}」5款卡通双组件多材质套装（共 10 张组件 A4 · 3 种纸材）`
+      `已生成「${activeRadical.symbol} ${activeRadical.name}」5款蒙氏教具套装（抽拉卡同页合打 · 共 ${totalPages} 页 A4）`
     );
     window.setTimeout(() => setJustAddedNotice(null), 3200);
   };
@@ -224,7 +286,7 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
     patch: Partial<
       Pick<
         CraftPrintQueueItem,
-        'partAMaterialId' | 'partBMaterialId' | 'includePartA' | 'includePartB'
+        'partAMaterialId' | 'partBMaterialId' | 'includePartA' | 'includePartB' | 'combineOnSinglePage'
       >
     >
   ) => {
@@ -233,13 +295,66 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
     );
   };
 
+  const activeModalItems = singlePrintOverride ?? printQueue;
+  const modalHasPullStrip = activeModalItems.some(
+    (item) =>
+      item.craftType === 'pull-strip' &&
+      !item.refillStripsMode &&
+      item.includePartA &&
+      item.includePartB
+  );
+  const modalPullStripCombined = activeModalItems
+    .filter(
+      (item) =>
+        item.craftType === 'pull-strip' &&
+        !item.refillStripsMode &&
+        item.includePartA &&
+        item.includePartB
+    )
+    .every((item) => (item.combineOnSinglePage ?? true) && item.partAMaterialId === item.partBMaterialId);
+
+  const handleToggleModalPullStripCombined = (combine: boolean) => {
+    const applyPatch = (items: CraftPrintQueueItem[]) =>
+      items.map((item) => {
+        if (item.craftType !== 'pull-strip') return item;
+        return combine
+          ? {
+              ...item,
+              combineOnSinglePage: true,
+              partBMaterialId: item.partAMaterialId,
+            }
+          : {
+              ...item,
+              combineOnSinglePage: false,
+              partBMaterialId: item.partAMaterialId === 'cardstock-250' ? 'cardstock-180' : item.partBMaterialId,
+            };
+      });
+
+    if (singlePrintOverride) {
+      setSinglePrintOverride((prev) => (prev ? applyPatch(prev) : prev));
+    } else {
+      setPrintQueue((prev) => applyPatch(prev));
+    }
+    if (craftType === 'pull-strip') {
+      setCombineOnSinglePage(combine);
+      if (combine) {
+        setPartBMaterialId(partAMaterialId);
+      } else if (partAMaterialId === 'cardstock-250') {
+        setPartBMaterialId('cardstock-180');
+      }
+    }
+  };
+
   const handleRemoveQueueItem = (itemId: string) => {
     setPrintQueue((prev) => prev.filter((item) => item.id !== itemId));
   };
 
-  const visibleRadicalChips = showAllRadicals
-    ? featuredRadicals
-    : featuredRadicals.slice(0, 12);
+  const visibleRadicalChips = useMemo(() => {
+    if (showAllRadicals) return featuredRadicals;
+    const top12 = featuredRadicals.slice(0, 12);
+    if (top12.some((r) => r.id === selectedRadicalId)) return top12;
+    return [activeRadical, ...top12.slice(0, 11)];
+  }, [showAllRadicals, featuredRadicals, selectedRadicalId, activeRadical]);
 
   return (
     <div className="space-y-5" data-testid="radical-craft-studio">
@@ -433,11 +548,11 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
             )}
           </div>
 
-          {/* Cartoon Theme Skin Switcher + Interactive Sound Effects Toggle */}
+          {/* Montessori Palette Switcher + Interactive Sound Toggle */}
           <div className="rounded-2xl border border-slate-200 bg-white p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-sm font-bold text-slate-900">
-                选择玩具卡通主题（同步应用到试玩与 A4 打印纸模）
+                蒙氏教具配色风格（同步应用到试玩与 A4 打印纸模）
               </div>
               <button
                 type="button"
@@ -461,7 +576,7 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
             <div
               className="grid grid-cols-2 sm:grid-cols-4 gap-2"
               role="radiogroup"
-              aria-label="选择玩具卡通主题"
+              aria-label="选择蒙氏教具配色风格"
             >
               {CRAFT_THEME_OPTIONS.map((opt) => {
                 const active = selectedThemeId === opt.id;
@@ -470,6 +585,7 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
                   craftType === 'stem-wheel' ? undefined : activeRadical,
                   craftType === 'stem-wheel' ? activeStem.stem : undefined
                 );
+                const paletteMeta = MONTESSORI_PALETTE_LABELS[opt.id];
                 return (
                   <button
                     key={opt.id}
@@ -478,31 +594,28 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
                     aria-checked={active}
                     data-testid={`craft-theme-btn-${opt.id}`}
                     onClick={() => setSelectedThemeId(opt.id)}
-                    className={`rounded-xl border-2 p-2 text-left transition-all cursor-pointer flex items-center gap-2 ${
-                      active ? 'shadow-xs scale-[1.01]' : 'bg-white border-slate-200 hover:border-slate-300'
+                    className={`rounded-xl border-2 px-3 py-2 text-left transition-all cursor-pointer flex items-center gap-2.5 ${
+                      active ? 'shadow-xs' : 'bg-white border-slate-200 hover:border-slate-300'
                     }`}
                     style={
                       active
                         ? {
-                            borderColor: opt.previewAccent,
-                            backgroundColor: opt.previewBg,
+                            borderColor: previewResolved.palette.cardStroke,
+                            backgroundColor: previewResolved.palette.cardFill,
                           }
                         : undefined
                     }
                   >
-                    <div className="shrink-0">
-                      <CraftMascotSvg
-                        kind={previewResolved.mascotKind}
-                        accessory={previewResolved.beatboxAccessory}
-                        size={38}
-                      />
-                    </div>
+                    <span
+                      className="h-6 w-6 rounded-full border-2 border-white shadow-xs shrink-0"
+                      style={{ backgroundColor: previewResolved.palette.cardStroke }}
+                    />
                     <div className="min-w-0">
                       <div className="text-xs font-extrabold text-slate-900 truncate">
-                        {opt.name}
+                        {paletteMeta.title}
                       </div>
                       <div className="text-[10px] text-slate-600 line-clamp-1">
-                        {previewResolved.mascotName}
+                        {paletteMeta.desc}
                       </div>
                     </div>
                   </button>
@@ -511,15 +624,68 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
             </div>
           </div>
 
+          {/* Pull-Strip Custom 6-Char Picker */}
+          {craftType === 'pull-strip' && availablePullStripPool.length > 0 && (
+            <div
+              className="rounded-2xl border border-slate-200 bg-white p-3.5 space-y-2"
+              data-testid="pull-strip-custom-char-picker"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-bold text-slate-900">
+                  自选抽拉条 6 个生字（当前「{activeRadical.symbol} {activeRadical.name}」共 {availablePullStripPool.length} 个候选字
+                  {customSelectedChars.length > 0 ? ` · 已手动选 ${customSelectedChars.length}/6` : ' · 默认自动优选 6 字'}）
+                </div>
+                {customSelectedChars.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setCustomSelectedChars([])}
+                    className="text-xs font-semibold text-[#157A6E] hover:underline cursor-pointer"
+                  >
+                    恢复自动选 6 字
+                  </button>
+                )}
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {availablePullStripPool.map((item) => {
+                  const isPicked = customSelectedChars.includes(item.char);
+                  const isActiveInStrip = radicalEntries.some((e) => e.char === item.char);
+                  const disabled = !isPicked && customSelectedChars.length >= 6;
+                  return (
+                    <button
+                      key={item.char}
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => handleToggleCustomChar(item.char)}
+                      data-testid={`pull-strip-pick-char-${item.char}`}
+                      className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs font-semibold transition-colors cursor-pointer disabled:opacity-40 ${
+                        isPicked
+                          ? 'border-[#157A6E] bg-[#157A6E] text-white'
+                          : isActiveInStrip && customSelectedChars.length === 0
+                            ? 'border-teal-300 bg-teal-50/70 text-teal-950 hover:border-teal-500'
+                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-teal-400'
+                      }`}
+                    >
+                      <span className="font-kai text-sm leading-none">{item.char}</span>
+                      <span className={`text-[10px] ${isPicked ? 'text-teal-100' : 'text-slate-500'}`}>
+                        {item.words[0]}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {/* Live Physical Toy Preview Stage (Assembled Draggable/Spinnable + Exploded 2-Part View) */}
           <div>
             {craftType === 'pull-strip' && (
               <PullStripInteractivePreview
-                key={`pull-${activeRadical.id}-${selectedThemeId}`}
+                key={`pull-${activeRadical.id}-${selectedThemeId}-${customSelectedChars.join('')}`}
                 radical={activeRadical}
                 entries={radicalEntries}
                 themeId={selectedThemeId}
                 soundEnabled={soundEnabled}
+                customImages={customImages}
                 onSpeakText={onSpeakText}
               />
             )}
@@ -532,6 +698,7 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
                 radicalEntries={radicalEntries}
                 themeId={selectedThemeId}
                 soundEnabled={soundEnabled}
+                customImages={customImages}
                 onSpeakText={onSpeakText}
               />
             )}
@@ -577,9 +744,38 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
                 <Scissors className="h-4 w-4 text-[#157A6E]" />
-                <span>拆分组件打印与材质设置（Epson L4266）</span>
+                <span>组件打印与材质设置（Epson L4266）</span>
               </div>
-              <span className="text-[11px] text-slate-500">{craftMeta.hardwareTip}</span>
+              {supportsCombine ? (
+                <label
+                  data-testid="studio-toggle-pullstrip-combine"
+                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold cursor-pointer transition-colors ${
+                    effectiveCombined
+                      ? 'border-teal-300 bg-teal-50 text-teal-900'
+                      : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={combineOnSinglePage}
+                    onChange={(e) => {
+                      const next = e.target.checked;
+                      setCombineOnSinglePage(next);
+                      if (next) {
+                        setIncludePartA(true);
+                        setIncludePartB(true);
+                        setPartBMaterialId(partAMaterialId);
+                      } else if (partAMaterialId === 'cardstock-250') {
+                        setPartBMaterialId('cardstock-180');
+                      }
+                    }}
+                    className="rounded border-slate-300 text-teal-700 focus:ring-teal-600"
+                  />
+                  <span>同页合打（底卡+长条印在 1 张 A4，省一半纸）</span>
+                </label>
+              ) : (
+                <span className="text-[11px] text-slate-500">{craftMeta.hardwareTip}</span>
+              )}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -604,20 +800,28 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
                       {compA.code}：{compA.name}
                     </span>
                   </label>
-                  <span className="text-[10px] font-bold text-slate-600 shrink-0">独立 1 页 A4</span>
+                  <span className="text-[10px] font-bold text-teal-800 shrink-0">
+                    {effectiveCombined ? '同页合打 · 共 1 页 A4' : '独立 1 页 A4'}
+                  </span>
                 </div>
                 <p className="text-[11px] text-slate-600 leading-snug">{compA.description}</p>
                 <div className="text-[10px] font-semibold text-slate-500">{compA.dimensionSpec}</div>
 
                 <div className="space-y-1 pt-1">
                   <label className="block text-[10px] font-bold text-slate-700">
-                    {compA.code} 用纸材质：
+                    {effectiveCombined ? '合打用纸材质（组件①+②同纸）：' : `${compA.code} 用纸材质：`}
                   </label>
                   <select
                     aria-label={`${compA.code}打印纸材质`}
                     value={partAMaterialId}
                     disabled={!includePartA}
-                    onChange={(e) => setPartAMaterialId(e.target.value as EpsonMaterialId)}
+                    onChange={(e) => {
+                      const nextMat = e.target.value as EpsonMaterialId;
+                      setPartAMaterialId(nextMat);
+                      if (supportsCombine && combineOnSinglePage) {
+                        setPartBMaterialId(nextMat);
+                      }
+                    }}
                     className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:border-teal-600 focus:outline-none"
                   >
                     {EPSON_MATERIAL_ORDER.map((mKey) => (
@@ -651,20 +855,28 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
                       {compB.code}：{compB.name}
                     </span>
                   </label>
-                  <span className="text-[10px] font-bold text-slate-600 shrink-0">独立 1 页 A4</span>
+                  <span className="text-[10px] font-bold text-teal-800 shrink-0">
+                    {effectiveCombined ? '同页合打 · 共 1 页 A4' : '独立 1 页 A4'}
+                  </span>
                 </div>
                 <p className="text-[11px] text-slate-600 leading-snug">{compB.description}</p>
                 <div className="text-[10px] font-semibold text-slate-500">{compB.dimensionSpec}</div>
 
                 <div className="space-y-1 pt-1">
                   <label className="block text-[10px] font-bold text-slate-700">
-                    {compB.code} 用纸材质：
+                    {effectiveCombined ? '与组件①同页用纸（改不同纸材自动拆分 2 页）：' : `${compB.code} 用纸材质：`}
                   </label>
                   <select
                     aria-label={`${compB.code}打印纸材质`}
                     value={partBMaterialId}
                     disabled={!includePartB}
-                    onChange={(e) => setPartBMaterialId(e.target.value as EpsonMaterialId)}
+                    onChange={(e) => {
+                      const nextMat = e.target.value as EpsonMaterialId;
+                      setPartBMaterialId(nextMat);
+                      if (supportsCombine && nextMat !== partAMaterialId) {
+                        setCombineOnSinglePage(false);
+                      }
+                    }}
                     className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-900 focus:border-teal-600 focus:outline-none"
                   >
                     {EPSON_MATERIAL_ORDER.map((mKey) => (
@@ -701,6 +913,17 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
                   <Printer className="h-3.5 w-3.5" />
                   <span>直接打印当前这款组件</span>
                 </button>
+                {craftType === 'pull-strip' && (
+                  <button
+                    type="button"
+                    onClick={handlePrintPullStripRefillSheet}
+                    data-testid="btn-print-pullstrip-refill"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-950 hover:bg-amber-100 cursor-pointer"
+                  >
+                    <Layers className="h-3.5 w-3.5 text-amber-700" />
+                    <span>1 页印 4 条替换拉条</span>
+                  </button>
+                )}
               </div>
 
               {justAddedNotice && (
@@ -764,8 +987,7 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
                         : null;
 
                     const themeShortName =
-                      CRAFT_THEME_OPTIONS.find((t) => t.id === item.themeId)?.shortName ??
-                      '动物乐园';
+                      MONTESSORI_PALETTE_LABELS[item.themeId]?.title ?? '青瓷雅致';
 
                     return (
                       <div
@@ -780,7 +1002,7 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
                                 : `${rad.symbol} ${rad.name} · ${meta.shortTitle}`}
                             </div>
                             <div className="text-[10.5px] font-semibold text-slate-500">
-                              主题：{themeShortName}
+                              配色：{themeShortName}
                             </div>
                           </div>
                           <button
@@ -933,6 +1155,10 @@ export const RadicalCraftStudioView: React.FC<RadicalCraftStudioViewProps> = ({
         isOpen={printModalOpen}
         batches={modalBatches}
         progress={progress}
+        customImages={customImages}
+        hasPullStripItems={modalHasPullStrip}
+        pullStripCombined={modalPullStripCombined}
+        onTogglePullStripCombined={handleToggleModalPullStripCombined}
         onClose={() => {
           setPrintModalOpen(false);
           setSinglePrintOverride(null);

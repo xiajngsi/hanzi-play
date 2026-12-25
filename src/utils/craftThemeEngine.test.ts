@@ -89,15 +89,23 @@ describe('craftThemeEngine', () => {
     assert.equal(uniqueIds.size, 6, 'Every pull/spin/flip slot must have a distinct costume');
   });
 
-  it('propagates themeId onto both split-component A4 print pages in planEpsonPrintBatches', () => {
+  it('propagates themeId onto combined pull-strip and split-component A4 print pages in planEpsonPrintBatches', () => {
     const waterId = RADICALS_80.find((r) => r.symbol === '氵')!.id;
-    const item = createDefaultCraftQueueItem('pull-strip', waterId, {
+    const pullItem = createDefaultCraftQueueItem('pull-strip', waterId, {
       themeId: 'beatbox',
     });
-    const batches = planEpsonPrintBatches([item]);
-    const allPages = batches.flatMap((b) => b.pages);
-    assert.equal(allPages.length, 2);
-    assert.ok(allPages.every((page) => page.themeId === 'beatbox'));
+    const pullBatches = planEpsonPrintBatches([pullItem]);
+    const pullPages = pullBatches.flatMap((b) => b.pages);
+    assert.equal(pullPages.length, 1);
+    assert.equal(pullPages[0].componentRole, 'combined');
+    assert.equal(pullPages[0].themeId, 'beatbox');
+
+    const wheelItem = createDefaultCraftQueueItem('radical-wheel', waterId, {
+      themeId: 'beatbox',
+    });
+    const wheelPages = planEpsonPrintBatches([wheelItem]).flatMap((b) => b.pages);
+    assert.equal(wheelPages.length, 2);
+    assert.ok(wheelPages.every((page) => page.themeId === 'beatbox'));
 
     const pack = buildRecommendedMultiMaterialPack(waterId, 'stem-gong', 'magic-train');
     assert.equal(pack.length, 5);

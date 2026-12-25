@@ -1,5 +1,5 @@
-import React from 'react';
-import { Check, CheckCircle2, PenTool, Play, Volume2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { Check, CheckCircle2, ChevronDown, ChevronUp, PenTool, Volume2 } from 'lucide-react';
 import type { CharacterItem } from '../types/literacy';
 import type { CharMemoryStatus } from '../utils/memoryEngine';
 import { getCharacterMethodProfile } from '../utils/characterMethodEngine';
@@ -13,6 +13,7 @@ interface CharacterRowFig2Props {
   isRecognized?: boolean;
   memoryStatus?: CharMemoryStatus;
   printMode?: boolean;
+  showTracing?: boolean;
   showRank?: boolean;
   onSpeak?: () => void;
   onPractice?: () => void;
@@ -35,13 +36,16 @@ export const CharacterRowFig2: React.FC<CharacterRowFig2Props> = ({
   isRecognized = false,
   memoryStatus,
   printMode = false,
+  showTracing = false,
   showRank = false,
   onSpeak,
   onPractice,
   onToggleRecognized,
   onJumpToRadical,
 }) => {
-  const boxSize = printMode ? 44 : 56;
+  const [expandedTracing, setExpandedTracing] = useState(false);
+  const tracingVisible = printMode ? showTracing : showTracing || expandedTracing;
+  const boxSize = printMode ? 44 : 52;
   const heroSize = printMode ? 46 : 58;
   const methodProfile = getCharacterMethodProfile(item.char, item);
 
@@ -71,8 +75,8 @@ export const CharacterRowFig2: React.FC<CharacterRowFig2Props> = ({
             ) : (
               <button
                 type="button"
-                onClick={onPractice}
-                aria-label={`点击观看「${item.char}」笔顺动画并描红`}
+                onClick={onSpeak ?? onPractice}
+                aria-label={`点击朗读「${item.char}」和词语${item.word}`}
                 className="rounded-xl border-2 border-[#EA580C] bg-white p-1 cursor-pointer transition-transform hover:scale-[1.04] focus-visible:outline-2 focus-visible:outline-orange-600"
               >
                 <HanziSvgGlyph
@@ -198,35 +202,52 @@ export const CharacterRowFig2: React.FC<CharacterRowFig2Props> = ({
                     <span>朗读</span>
                   </button>
                 )}
-                {onPractice && (
-                  <button
-                    type="button"
-                    onClick={onPractice}
-                    aria-label={`练习${item.char}的笔顺动画与描红`}
-                    className="inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-semibold text-white bg-[#157A6E] hover:bg-[#0F5E55] transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <Play className="h-3 w-3" />
-                    <span>笔顺/描红</span>
-                  </button>
-                )}
+                <button
+                  type="button"
+                  aria-expanded={expandedTracing}
+                  data-testid={`fig2-toggle-stroke-${item.char}`}
+                  onClick={() => setExpandedTracing((prev) => !prev)}
+                  className={`inline-flex items-center gap-1 rounded px-2 py-1 text-xs font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    expandedTracing
+                      ? 'border-teal-300 bg-teal-50 text-teal-800'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  <span>{expandedTracing ? '收起笔顺' : '看笔顺'}</span>
+                  {expandedTracing ? (
+                    <ChevronUp className="h-3 w-3" />
+                  ) : (
+                    <ChevronDown className="h-3 w-3" />
+                  )}
+                </button>
               </div>
             )}
           </div>
 
-          {/* 4 Tianzigé boxes matching Fig 2: 1 solid dual-color + 2 faint dual-color + 1 blank */}
-          <div
-            className="flex items-center gap-1.5 shrink-0"
-            aria-label={`${item.char}田字格描红格`}
-          >
-            {(
-              [
-                { mode: 'solid', dual: true },
-                { mode: 'trace', dual: true },
-                { mode: 'trace', dual: true },
-                { mode: 'blank', dual: false },
-              ] as const
-            ).map((cfg, idx) =>
-              printMode ? (
+          {/* Print Mode: recognition check box when tracing is off, OR 4 Tianzigé tracing boxes when showTracing is on */}
+          {printMode && !tracingVisible && (
+            <div className="shrink-0 pl-3 border-l border-amber-200/80">
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 whitespace-nowrap">
+                <span className="inline-block h-4 w-4 rounded border-2 border-slate-400 bg-white" />
+                已认识
+              </span>
+            </div>
+          )}
+
+          {printMode && tracingVisible && (
+            <div
+              className="flex items-center gap-1.5 shrink-0"
+              aria-label={`${item.char}田字格描红格`}
+              data-testid={`fig2-print-tracing-boxes-${item.char}`}
+            >
+              {(
+                [
+                  { mode: 'solid', dual: true },
+                  { mode: 'trace', dual: true },
+                  { mode: 'trace', dual: true },
+                  { mode: 'blank', dual: false },
+                ] as const
+              ).map((cfg, idx) => (
                 <HanziSvgGlyph
                   key={idx}
                   char={item.char}
@@ -236,36 +257,67 @@ export const CharacterRowFig2: React.FC<CharacterRowFig2Props> = ({
                   gridStyle={gridStyle}
                   borderColor="#94A3B8"
                 />
-              ) : (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={onPractice}
-                  aria-label={`在练字台描红「${item.char}」第${idx + 1}格`}
-                  className="cursor-pointer transition-transform hover:scale-[1.04] focus-visible:outline-2 focus-visible:outline-teal-700"
-                >
-                  <HanziSvgGlyph
-                    char={item.char}
-                    size={boxSize}
-                    mode={cfg.mode}
-                    dualColor={cfg.dual}
-                    gridStyle={gridStyle}
-                    borderColor="#94A3B8"
-                  />
-                </button>
-              )
-            )}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Progressive Step-by-Step Stroke Order Bar */}
-      <StrokeOrderStrip
-        char={item.char}
-        printMode={printMode}
-        interactive={!printMode}
-        compact={printMode}
-      />
+      {/* Optional Stroke Order & Tracing Area (hidden by default; shown on demand or when print tracing is checked) */}
+      {tracingVisible && (
+        <div
+          className={printMode ? '' : 'pt-2 border-t border-amber-200/70 space-y-2.5'}
+          data-testid={`fig2-stroke-drawer-${item.char}`}
+        >
+          {!printMode && (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-1.5 shrink-0" aria-label={`${item.char}田字格描红格`}>
+                {(
+                  [
+                    { mode: 'solid', dual: true },
+                    { mode: 'trace', dual: true },
+                    { mode: 'trace', dual: true },
+                    { mode: 'blank', dual: false },
+                  ] as const
+                ).map((cfg, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={onPractice}
+                    aria-label={`在描红台练习「${item.char}」第${idx + 1}格`}
+                    className="cursor-pointer transition-transform hover:scale-[1.04] focus-visible:outline-2 focus-visible:outline-teal-700"
+                  >
+                    <HanziSvgGlyph
+                      char={item.char}
+                      size={boxSize}
+                      mode={cfg.mode}
+                      dualColor={cfg.dual}
+                      gridStyle={gridStyle}
+                      borderColor="#94A3B8"
+                    />
+                  </button>
+                ))}
+              </div>
+              {onPractice && (
+                <button
+                  type="button"
+                  onClick={onPractice}
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:border-[#157A6E] hover:text-[#157A6E] transition-colors cursor-pointer"
+                >
+                  <PenTool className="h-3.5 w-3.5" />
+                  <span>去描红台练习（选修）</span>
+                </button>
+              )}
+            </div>
+          )}
+          <StrokeOrderStrip
+            char={item.char}
+            printMode={printMode}
+            interactive={!printMode}
+            compact={printMode}
+          />
+        </div>
+      )}
     </div>
   );
 };

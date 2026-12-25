@@ -353,17 +353,47 @@ test('planStoryPrintPages creates spacious large-print 2-page layouts for <=5 ch
 });
 
 test('all curated adventure stories stay strictly within 50 Chinese characters and keep target chars intact', () => {
+  assert.ok(
+    CURATED_BEDTIME_STORIES.length >= 12,
+    `Expected at least 12 pre-generated curated stories, got ${CURATED_BEDTIME_STORIES.length}`
+  );
+  const seenIds = new Set<string>();
+  const validTiers = new Set(['starter', 'intermediate', 'fluent']);
   for (const story of CURATED_BEDTIME_STORIES) {
+    assert.ok(!seenIds.has(story.id), `Duplicate curated story id: ${story.id}`);
+    seenIds.add(story.id);
+    assert.ok(
+      story.tier && validTiers.has(story.tier),
+      `Curated story "${story.title}" is missing valid tier`
+    );
+    assert.ok(
+      typeof story.defaultImageUrl === 'string' && story.defaultImageUrl.startsWith('/assets/stories/'),
+      `Curated story "${story.title}" is missing pre-generated defaultImageUrl`
+    );
+    assert.ok(story.parentQuestions.length >= 2, `Curated story "${story.title}" needs >= 2 parentQuestions`);
+    assert.ok(story.illustrationPrompt.trim().length > 20, `Curated story "${story.title}" needs illustrationPrompt`);
+
     const hanziTokens = story.sentences.flatMap((s) => s.tokens.filter((t) => !t.isPunctuation));
     assert.ok(
       hanziTokens.length > 0 && hanziTokens.length <= 50,
       `Curated story "${story.title}" has ${hanziTokens.length} Chinese chars (must be <= 50)`
     );
+    for (const tok of hanziTokens) {
+      assert.ok(
+        tok.pinyin.trim().length > 0,
+        `Curated story "${story.title}" token "${tok.char}" is missing pinyin`
+      );
+    }
     const fullText = story.sentences.map((s) => s.text).join('');
+    const vocabChars = new Set(story.vocabulary.map((v) => v.char));
     for (const target of story.targetChars) {
       assert.ok(
         fullText.includes(target),
         `Curated story "${story.title}" is missing target char "${target}"`
+      );
+      assert.ok(
+        vocabChars.has(target),
+        `Curated story "${story.title}" is missing vocabulary entry for "${target}"`
       );
     }
   }
